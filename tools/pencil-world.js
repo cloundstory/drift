@@ -189,7 +189,7 @@ function installPencilWorld(){
   // B changes the world palette only. Paper, routes and real solar time retain
   // the app's theme and journey logic. Theme changes invalidate the same cache.
   const originalScheme=applyScheme;
-  applyScheme=function(dark){originalScheme(dark);CFG.FOG=dark?.18:.44;if(dark){SKIN.atmo='198,161,102';SKIN.cityGlow='226,172,88';}G._key=null;};
+  applyScheme=function(dark){originalScheme(dark);CFG.FOG=dark?.18:.44;if(dark){SKIN.atmo='198,161,102';}G._key=null;};
   applyScheme(!!schemeNow);
   return {snapshot:()=>({style:'B / pencil-detail',gridVisible:false,sheen:scene.sheen,marks:detailMarks.length,verticesPerMark:4,worldAnchored:true,occlusion:true,cacheSampling:2,lines:{paints:lineDiagnostics.paints,fastPaints:lineDiagnostics.fastPaints,detailSwitches:lineDiagnostics.detailSwitches,maxPoseLagPx:lineDiagnostics.maxPoseLagPx},particles:{stars:qualityCount(preset.starCount,'distant'),foreground:qualityCount(preset.foreground,'foreground')},reduced:REDUCED}),outsideWorld};
 }

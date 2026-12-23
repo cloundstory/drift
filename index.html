@@ -1189,6 +1189,69 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 
 <div id="toast"></div>
 <script>
+/* BEGIN TOWN_LIGHTS */
+/* Town lights at night, one list for the globe and the chase view: the same lamps in the same places from above and from behind the letter.
+   TOWN: [lat, lng, size, how bright it shows from far away]. The first 56 are the mainland South-East Asian towns the chase view has always had
+   (0 = too small to see from afar); the rest are Natural Earth populated places (public domain), 200,000 people and more.
+   SHORE: one character per lamp, how far it moved to stand on the drawn land (A = where it fell, _ = no land near, no lamp).
+   Written by "node tools/test_town_lights.cjs --write" from the app's own coast lines; run it again after changing TOWN or the coast. */
+(function(root){
+ 'use strict';
+ const RAD=Math.PI/180,B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+ const TOWN=[
+  [13.75,100.5,10,.63],[13.86,100.51,4,0],[13.6,100.6,4,0],[14.02,100.53,3,0],[18.79,98.98,5,0],[19.91,99.83,2,0],[18.29,99.49,2,0],[16.82,100.26,2,0],[15.7,100.14,2,0],
+  [16.43,102.83,3,0],[17.41,102.79,3,0],[14.97,102.1,4,0],[15.24,104.85,2,0],[14.35,100.57,2,0],[14.53,100.91,2,0],[14.8,100.65,1.5,0],[14.47,100.12,1.5,0],[14.02,99.53,1.5,0],
+  [13.54,99.81,1.5,0],[13.82,100.06,2,0],[12.57,99.96,2,0],[13.11,99.94,1.5,0],[12.93,100.88,3,0],[13.36,100.98,3,0],[12.68,101.28,2.5,0],[13.69,101.07,2,0],[12.61,102.1,1.5,0],
+  [11.81,99.8,1,0],[10.49,99.18,1.5,0],[9.14,99.33,2,0],[8.43,99.96,2,0],[7.01,100.47,3,0],[7.88,98.39,2.5,0],[17.97,102.63,3,.3],[11.56,104.92,4,.41],[13.36,103.86,2,0],
+  [16.84,96.17,6,.56],[21.96,96.08,4,0],[3.14,101.69,6,.41],[10.82,106.63,7,0],[16.88,99.13,1,0],[16.71,98.57,1,0],[17.01,99.82,1,0],[18.14,100.14,1,0],[18.78,100.78,1,0],
+  [17.49,101.72,1,0],[17.88,102.74,1,0],[17.16,104.15,1.5,0],[16.05,103.65,1.5,0],[14.88,103.49,1.5,0],[14.99,103.1,1.5,0],[16.48,99.52,1,0],[15.38,100.02,1,0],
+  [15.19,100.13,1,0],[21.03,105.85,6,.57],[16.05,108.2,3,0],[35.75,139.75,8.6,.89],[40.75,-74,7.5,.79],[19.5,-99.25,7.5,.79],[19,73,7.5,.79],[-23.5,-46.75,7.5,.79],
+  [31.25,121.5,7.2,.76],[22.5,88.25,7.2,.76],[23.75,90.5,6.8,.73],[-34.5,-58.5,6.8,.73],[34,-118.25,6.8,.73],[30,31.25,6.8,.73],[-23,-43.25,6.8,.73],[34.75,135.5,6.7,.71],
+  [40,116.5,6.7,.71],[14.5,121,6.7,.71],[55.75,37.5,6.5,.7],[41,29,6.5,.7],[48.75,2.25,6.5,.7],[37.5,127,6.5,.7],[6.5,3.5,6.3,.68],[-6.25,106.75,6.3,.68],[41.75,-87.75,6.3,.68],
+  [51.5,0,6.3,.68],[-12,-77,6.2,.67],[35.75,51.5,6.2,.67],[-4.25,15.25,6.2,.67],[4.5,-74,6.2,.67],[22.25,114.25,6,.65],[25,121.5,5.9,.63],[13,77.5,5.9,.63],
+  [-33.5,-70.75,5.7,.62],[25.75,-80.25,5.6,.6],[40.5,-3.75,5.6,.6],[43.75,-79.5,5.6,.6],[1.25,103.75,5.6,.6],[-8.75,13.25,5.6,.6],[33.25,44.5,5.4,.59],[15.5,32.5,5.4,.59],
+  [-33.75,151.25,5.4,.59],[33.75,-84.25,5.3,.57],[24.75,46.75,5.3,.57],[29.75,-95.25,5.3,.57],[39,-77,5.3,.57],[-37.75,145,5.3,.57],[30.75,104,5.3,.57],[5.25,-4,5.1,.56],
+  [-15.75,-48,5.1,.56],[40,32.75,5.1,.56],[25.75,-100.25,5.1,.56],[43.75,87.5,5,.54],[37.75,-122.5,5,.54],[-26.25,28,5,.54],[52.5,13.5,5,.54],[36.75,3,5,.54],[42,12.5,5,.54],
+  [39,125.75,4.8,.52],[34.5,69.25,4.8,.52],[38,23.75,4.8,.52],[-34,18.5,4.8,.52],[33.5,-7.5,4.8,.52],[32,34.75,4.8,.52],[9,38.75,4.8,.52],[-1.25,36.75,4.8,.52],
+  [10.5,-67,4.7,.51],[-6.75,39.25,4.7,.51],[38.75,-9.25,4.7,.51],[50.5,30.5,4.7,.51],[14.75,-17.5,4.6,.49],[33.5,36.25,4.6,.49],[36.75,10.25,4.4,.48],[48.25,16.25,4.4,.48],
+  [49.25,-123,4.4,.48],[39.75,-105,4.4,.48],[33,13.25,4.3,.46],[41.25,69.25,4.3,.46],[23.25,-82.25,4.3,.46],[18.5,-70,4.3,.46],[40.5,49.75,4.3,.46],[5.5,-.25,4.3,.46],
+  [29.25,48,4.3,.46],[15.25,44.25,4.3,.46],[18.5,-72.25,4.3,.46],[44.5,26,4.2,.44],[-25.25,-57.75,4.2,.44],[33.75,35.5,4.2,.44],[35,135.75,4.2,.44],[54,27.5,4.2,.44],
+  [50.75,4.25,4.1,.43],[52.25,21,4.1,.43],[34,-6.75,4.1,.43],[-.25,-78.5,4.1,.43],[-19,47.5,4.1,.43],[47.5,19,4.1,.43],[3.75,11.5,4.1,.43],[-16.5,-68.25,3.9,.41],
+  [9,7.5,3.9,.41],[-17.75,31,3.9,.41],[-35,-56.25,3.9,.41],[12.75,-8,3.9,.41],[9.5,-13.75,3.9,.41],[6.25,1.25,3.9,.41],[25.25,51.5,3.9,.41],[-26,32.5,3.9,.41],
+  [13.75,-89.25,3.8,.4],[.25,32.5,3.8,.4],[52,4.25,3.8,.4],[25.25,55.25,3.8,.4],[-36.75,174.75,3.8,.4],[-4.25,15.25,3.8,.4],[-25.75,28.25,3.8,.4],[-15.5,28.25,3.8,.4],
+  [10,-84,3.7,.38],[9,-79.5,3.7,.38],[59.25,18,3.7,.38],[46.25,6.25,3.7,.38],[42.75,23.25,3.7,.38],[50,14.5,3.6,.37],[12.25,-1.5,3.6,.37],[45.5,-75.75,3.6,.37],
+  [60.25,25,3.6,.37],[40.25,44.5,3.6,.37],[2,45.25,3.6,.37],[41.75,44.75,3.6,.37],[44.75,20.5,3.6,.37],[38.5,68.75,3.6,.37],[55.75,12.5,3.6,.37],[32,36,3.6,.37],
+  [53.25,-6.25,3.6,.37],[6.25,-10.75,3.5,.35],[52.25,5,3.5,.35],[31.75,35.25,3.5,.35],[14.5,-90.5,3.5,.35],[12,15,3.5,.35],[14,-87.25,3.4,.33],[18,-76.75,3.4,.33],
+  [19.75,96,3.4,.33],[11.5,43.25,3.4,.33],[12.25,-86.25,3.4,.33],[13.5,2,3.4,.33],[41.25,19.75,3.4,.33],[27.75,85.25,3.4,.33],[48,107,3.4,.33],[-2,30,3.4,.33],
+  [-33,-71.5,3.3,.32],[43,74.5,3.3,.32],[60,10.75,3.3,.32],[4.25,18.5,3.3,.32],[8.5,-13.25,3.3,.32],[33.75,73,3.3,.32],[6.25,2.5,3.2,.3],[57,24,3.2,.3],[18,-16,3.2,.3],
+  [23.5,58.5,3.2,.3],[38,58.5,3.2,.3],[45.75,16,3.2,.3],[43.75,18.5,3.2,.3],[47,28.75,3.1,.29],[-14,33.75,3.1,.29],[15.25,39,3,.27],[24.5,54.25,3,.27],[-20.25,57.5,3,.27],
+  [.5,9.5,3,.27],[26.25,50.5,3,.27],[54.75,25.25,2.9,.25],[42,21.5,2.8,.24],[9.5,44,2.8,.24],[42.75,21.25,2.8,.24],[-29,26.25,2.8,.24],[16.5,120.5,2.7,.22],[48.25,17,2.7,.22],
+  [11.75,-15.5,2.6,.21],[59.5,24.75,2.6,.21],[-41.25,174.75,2.6,.21],[36,14.5,2.6,.19],[-29.25,27.5,2.6,.19],[51.25,71.5,2.6,.19],[-3.5,29.25,2.5,.17],[-35.25,149.25,2.5,.17],
+  [28.5,77.25,2.5,.17],[46,14.5,2.5,.17],[6.5,2.5,2.4,.16],[5,115,2.4,.16],[10.75,-61.5,2.4,.16],[-9.5,147.25,2.4,.16],[47,7.5,2.4,.16],[-22.5,17,2.4,.14],[6.75,-58.25,2.4,.14],
+  [5.75,-55.25,2.4,.14],[-8.5,125.5,2.3,.13],[25,-77.25,2.3,.13],[-19,-65.25,2.3,.13],[35.25,33.25,2.3,.13],[-6.25,35.75,2.2,.11],[7,79.75,2.2,.11],[-24.75,26,2.2,.11],
+  [6.75,-5.25,2.2,.11]];
+ const SHORE='AAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAABAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAABAAAAAAABAABBABCCAABBAAABAAABAAAABBABAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAABABBBAAAAAAAAABAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCAAAABBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBAAAAAACABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAABABABABAAACABBAABAAABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAABABBBAABABBAACDDAAAAACABBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAABBABAABAAAABAAABABABBBABAAABAABAAAAAAABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBAAAABBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAABAABABABAAAABBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAJAACCDABFCCBHBEAEABAECBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADACCBFECFGEGACAABCEFAAAAAAAAAAAAAABAAAABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJBBABBADMKBECBABBABDBCDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACFAAECAADBBAADAAABACCCAABAABAABAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAABAAABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMGBCCAADJEDLAAABFCHCDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAABABAAAAAABCAAAABACBABBCBBCBBCAAAAAAAAAAAAABABAABAAAABBBAABBBAABCBAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABABAAABAAABBBAAAAAAABAAABBAABAAABABAAAAAAAAAABAAAAAAAAAACAAAAAAAAAAAAAAAAAAAACABBABBCBCBBAADBBBBAAAAAAAAAAAAAAAAAAAAAAABAAAAAABBAAAABCBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDMFEGHGCMGCEAGBFAJAAAAAAAAAAAAAAAAAAABBBCBCABABBCAAABBACAAAAAAAAACAABAAAABAAAAAAAAABAAAAABAAAAABABAABAAAAAABBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFACAAACBABCBBACBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXRYSIBQMCHSXGQLHHAAAAAAAAAAAAAAAAAAAABAABAAABAAAAAAAAAAAAAAAAAAABAAAAABAABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAABAAAABBAAABBAAABAAAAAAABBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBAABABAAAAABAABABCBBABAAABBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAABAAAAAAAAAAAAAAAAAAAABACAABBABAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABABBBAAAAAAAAAAAAAAAAAAAAAAAAAAAACCBACCABBAAACBBAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAFCBFEDDEBBBABEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBABACABAAABBBABAAAAAAAAAAAAAAAABCBCACABABBBBBAAAAAAABAAABBAAAAAAAAAABAAAAAAAABBAAAABBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANDEICCAFABLKFDF_______________AAAAAAAAAAAAAAAOCKBICDLFBCDBABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAPAQFDBETBHCGDBACDDDAAACACCyY520jhmlbipmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAACAABDAEEA_trm_q__v__22HBAAABBBBBBECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAABBABAAAAAAKBAAABBABAAC____________AAAAAAAAAAAAABAAAAAAABAAAAAAAAAAAAAADBBBBCBBFACAAAAAAAAAAAAAAAAAAAAAAAAA';
+ const toXYZ=(lat,lng)=>{const a=lat*RAD,o=lng*RAD,c=Math.cos(a);return [c*Math.sin(o),Math.sin(a),c*Math.cos(o)];};
+ /* Where a lamp stands on its j-th try: round the town, a little further out each time. */
+ const spot=(la,lo,r,a,j)=>{const q=j?r*(1+.04*j)+.01*j:r,b=a+j*2.399;return [la+q*Math.sin(b),lo+q*Math.cos(b)/Math.cos(la*RAD)];};
+ function build(shore){
+  let sv=9137,k=0;const R=()=>{sv=(Math.imul(sv,1664525)+1013904223)>>>0;return sv/4294967296;},TOWNS=[],LIGHTS=[],RAW=[];
+  for(const [la,lo,w,far] of TOWN){
+   const n=Math.round(5+w*3.2),sg=.05+.035*Math.sqrt(w),v=toXYZ(la,lo),from=LIGHTS.length;let reach=0;
+   for(let i=0;i<n;i++){
+    const r=sg*Math.sqrt(-2*Math.log(R()+1e-6))*(i?1:.2),a=R()*6.283,b=(.45+.55*R())*(i<3?1:.75),ph=R()*6.28,c=shore[k++];
+    RAW.push([la,lo,r,a]);if(c==='_')continue;
+    const p=toXYZ(...spot(la,lo,r,a,c?B64.indexOf(c):0));
+    reach=Math.max(reach,Math.hypot(p[0]-v[0],p[1]-v[1],p[2]-v[2]));LIGHTS.push({v:p,b,w,ph});}
+   TOWNS.push({v,w,far,sg,reach,from,n:LIGHTS.length-from});}
+  return {TOWNS,LIGHTS,RAW};}
+ const {TOWNS,LIGHTS}=build(SHORE);
+ const api={TOWNS,LIGHTS,TOWN,SHORE,B64,build,spot};
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DriftTownLights=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+/* END TOWN_LIGHTS */
+</script>
+<script>
 /* BEGIN PAPER_MARKS */
 /* What the weather leaves on the paper, worked out as a surface instead of drawn as outlines.
    Folds and crumples are height, seen only through the light that falls on them (from the upper left);
@@ -1794,6 +1857,7 @@ void main(){vec2 e2=min(vT,1.-vT);
    CPU computes, GPU draws. DPR capped at 2. No post-process. */
 (function(root){
  'use strict';
+ const dep=(g,file)=>root[g]||(typeof require==='function'?require(file):null);
  const RAD=Math.PI/180,DEG=180/Math.PI,ER=6371;
  const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
  const fin=(x,d)=>Number.isFinite(x)?x:d;
@@ -1854,17 +1918,7 @@ const HATCH=(function(){
   }
   return new Float32Array(out);
 })();
-const CITY=[[13.75,100.5,10],[13.86,100.51,4],[13.6,100.6,4],[14.02,100.53,3],[18.79,98.98,5],[19.91,99.83,2],[18.29,99.49,2],[16.82,100.26,2],[15.7,100.14,2],
-  [16.43,102.83,3],[17.41,102.79,3],[14.97,102.1,4],[15.24,104.85,2],[14.35,100.57,2],[14.53,100.91,2],[14.8,100.65,1.5],[14.47,100.12,1.5],[14.02,99.53,1.5],
-  [13.54,99.81,1.5],[13.82,100.06,2],[12.57,99.96,2],[13.11,99.94,1.5],[12.93,100.88,3],[13.36,100.98,3],[12.68,101.28,2.5],[13.69,101.07,2],[12.61,102.1,1.5],
-  [11.81,99.8,1],[10.49,99.18,1.5],[9.14,99.33,2],[8.43,99.96,2],[7.01,100.47,3],[7.88,98.39,2.5],[17.97,102.63,3],[11.56,104.92,4],[13.36,103.86,2],[16.84,96.17,6],
-  [21.96,96.08,4],[3.14,101.69,6],[10.82,106.63,7],[16.88,99.13,1],[16.71,98.57,1],[17.01,99.82,1],[18.14,100.14,1],[18.78,100.78,1],[17.49,101.72,1],[17.88,102.74,1],
-  [17.16,104.15,1.5],[16.05,103.65,1.5],[14.88,103.49,1.5],[14.99,103.1,1.5],[16.48,99.52,1],[15.38,100.02,1],[15.19,100.13,1],[21.03,105.85,6],[16.05,108.2,3]];
-const LIGHTS=(function(){let sv=9137;const R=()=>{sv=(Math.imul(sv,1664525)+1013904223)>>>0;return sv/4294967296;},o=[];
-  for(const [la,lo,w] of CITY){const n=Math.round(5+w*3.2),sg=.05+.035*Math.sqrt(w);
-    for(let i=0;i<n;i++){const r=sg*Math.sqrt(-2*Math.log(R()+1e-6))*(i?1:.2),a=R()*6.283,lat=la+r*Math.sin(a),lng=lo+r*Math.cos(a)/Math.cos(la*RAD);
-      o.push({v:toXYZ(lat,lng),b:(.45+.55*R())*(i<3?1:.75),w,ph:R()*6.28});}}
-  return o;})();
+const {LIGHTS,TOWNS}=dep('DriftTownLights','./town-lights.js');   /* the globe lights the same lamps */
 const CDIM=[[.035,.11,1.0,1.5,.8,1.15],[.04,.09,2.4,3.8,.42,.6],[.018,.05,.85,1.3,.55,.75],[.06,.14,2.0,3.4,.28,.45],[.08,.13,1.05,1.35,1.45,1.85]];
 const PAL_L=[[-12,[.30,.33,.48],[.36,.37,.52],[.72,.74,.92],[.52,.54,.74],[.5,.46,.62],0],
   [-5,[.46,.5,.72],[.84,.63,.70],[.96,.64,.68],[.52,.54,.78],[.88,.64,.74],.72],
@@ -1907,7 +1961,6 @@ function skin(dark){return dark?{
  const hailOf=c=>c===99?1:c===96?.55:0;
 const snowOf=c=>c===71||c===77?.55:c===73||c===85?.8:c===75||c===86?1:0;
  const FLAKES=(()=>{const r=lcg(90210);return Array.from({length:1700},()=>({x:r(),y:r(),z:r(),s:.7+.6*r(),p:r()*6.28}));})();
- const dep=(g,file)=>root[g]||(typeof require==='function'?require(file):null);
 
  /* The letter's paper, used twice: the chase view and the sheet over the globe (createPaper) draw with one shader, one mesh, one cloth. */
  const progOf=gl=>{
@@ -2721,11 +2774,11 @@ void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`)
    const GV=(1-INC)*(1-smooth(.55,.85,LFT))*(1-.8*FGK);if(GV>.01)drawSeg(coast,0,S.coastA*GV,.62*zw,S.dayInk,S.nightCoast,S.coastNight*GV);
    /* ไฟเมือง: ติดเมื่อพื้นตรงนั้นมืดแล้ว ใกล้กล้องใหญ่ ไกลเล็ก */
    {const lc=dark?[1,.8,.5]:[1,.84,.56],lg=dark?[.95,.66,.32]:[.98,.72,.38];
-    for(const L of LIGHTS){const d=dot3(L.v,sunW);if(d>.02)continue;const nk=(1-smooth(-.12,.01,d))*GV;
+    for(const t of TOWNS){if(dot3(t.v,lw)<.94||dot3(t.v,sunW)>.06)continue;for(let i=t.from,e=i+t.n;i<e;i++){const L=LIGHTS[i],d=dot3(L.v,sunW);if(d>.02)continue;const nk=(1-smooth(-.12,.01,d))*GV;
      const p=proj(L.v);if(p.z<=0||p.x<-10||p.x>W+10||p.y<-10||p.y>H+10)continue;
      const sz=clamp(CH.F*6/(Math.max(p.d,1e-5)*ER),.5,3.2);
      const tw=REDUCED?1:.88+.12*Math.sin(T*1.7+L.ph);
-     pushS(p.x,p.y,sz*3.2,2,lg,.16*nk*L.b*tw);pushS(p.x,p.y,Math.max(.55,sz*.55),0,lc,.85*nk*L.b*tw);}
+     pushS(p.x,p.y,sz*3.2,2,lg,.16*nk*L.b*tw);pushS(p.x,p.y,Math.max(.55,sz*.55),0,lc,.85*nk*L.b*tw);}}
     flushS();}
 
    /* ท่าทางของกระดาษ: DriftPaperCloth flight (APW 2005) fed with the real wind at the letter, as the study's PO block */
@@ -6459,20 +6512,6 @@ const COAST_OUT=[], COAST_IN=[];
   o.forEach(r=>{ if(r.length>=2) COAST_OUT.push(r); });
   i2.forEach(r=>{ if(r.length>=2) COAST_IN.push(r); });
 })();
-/* ---------- ไฟเมืองกลางคืน ----------
-   ที่มา: Natural Earth populated places (public domain) 202 เมืองที่ประชากร >= 200,000
-   1 เมือง = 5 ตัวอักษร (lng,lat + ความสว่างตาม log ประชากร) */
-const CITY_RAW='T/H34GoILyFDG2yP0G0yIVEKyS2HlwQxHCwQ6HHuHmDeuD3HwuNNHguIjEMuTuHztSiIItS0GitNmJHsNEIMsLZIrsTMH+sLeGCrR7FPrFxIPrLQI2rGcE4qOeH3qMNFXqGoF6qSZHBpS2HMoQGGcoRiGfoG1DinGPHPmLBIKmGSIXmRvFtmMFFFmOCHtlNSGmlUtDhlF/HvkOLHLkFTHfkR3G8kGcIEkUUDRkRwHjkRRGrjLAF9jIQEpjNTIIjE/HPjQuIXiDmH/iNAD/iMGI6iLcH7iMCIQiTHIEhPlHyhMvIAhMaDghKyHuhNbHohNrGMhNjFjhHEGSgNtFNgKrIDgNKIygKKGjfNhHufL5H7eMRIpeDkIteEsIHeMFHsdPlINdGHHFdG4GydOXIKdLPF+dOQHddOBGldGvGydM4IacHpEDcNeHvcTvH0cM+JAcLhIzbMkI5bK1HwbGWFnbOOEcbMcImbL+F3bG/EmaLuGMaNMEhaHvDcaKwGbaKZGOaR0GWaLVGBaOeHNaRnF1aNSEAaFrGfZNSFpZLhI4ZOtHNZWLDVZMNFXZNBEBZNBEqZGAGQYGSGMYMYJVYLpIhYMtITYMKIwXLKGZXGhIeXM0JZXOCIJXOFFwXODIPXMiIbXPjICXMCJHXNgHoXK3I9XKlGBWLkI5WNdHnWFmGiWMMGYWFzGgVGdGwVRQG3VN9GWVF3GZVLYGeVMfINVQlHXVR8IoVNIFgVGyDkUP6IUUL7JYUMaF5UKbGKUP0HvULaGBTRqGwTMwJMTKQGwTO6HGTO6IATMQIfTMaIXTNDIkSNXEwSNsGlROpHKRO2EXRL2FqROaHRRM1JDQMmIQPOAGOPMlITPM5D0PSyGqOMUIpOKSGXNMzJWNWLDDNMKH4MM+DzMPuI1MNFFaLUlDbLQFHaLMKIgLLaGCKScF8KHaGTKUdFCKLuIkKMUEOJHnGDJHzF/JTGFGIGbHMIHLEcINVH1INfFPHQPGEHM4EFHK7GDH';
-const CITY=(()=>{
-  const M={}; for(let i=0;i<64;i++) M[B64[i]]=i;
-  const out=[];
-  for(let i=0;i+5<=CITY_RAW.length;i+=5){
-    const lng=(M[CITY_RAW[i]]*64+M[CITY_RAW[i+1]])*.25-180;
-    const lat=(M[CITY_RAW[i+2]]*64+M[CITY_RAW[i+3]])*.25-90;
-    out.push({v:toXYZ(lat,lng), m:M[CITY_RAW[i+4]]/63});
-  }
-  return out;
-})();
 /* เส้นกริด — คงที่ คำนวณครั้งเดียว */
 const GRID=(()=>{
   const g=[];
@@ -6541,8 +6580,6 @@ const SKIN = {
   termLine: '228,214,186',   /* เส้นขอบแสง รอยต่อวัน-คืน */
   rim:      '70,76,86',      /* ขอบโลก */
   atmo:     '198,154,84',    /* ชั้นบรรยากาศฝั่งโดนแดด */
-  cityGlow: '226,172,88',    /* ไฟเมือง — วงแสงรอบจุด */
-  cityDot:  '240,206,140',
   markHalo: '247,245,239',   /* วงแสงรอบจุดจดหมาย */
   selHalo:  '198,154,84',
   selDot:   '210,168,96',
@@ -6785,30 +6822,44 @@ const G = {
   },
   /* ของเดิมตัดที่ dot > -0.02 แบบคม ไฟจึง "ผุด" ขึ้นพร้อมกันทั้งแถบตอนข้ามเส้นแบ่ง
      เปลี่ยนเป็นค่อย ๆ ติดตั้งแต่ก่อนพระอาทิตย์ตก เหมือนเมืองจริงที่ทยอยเปิดไฟ */
+  /* ไฟชุดเดียวกับมุมตามหลัง (tools/town-lights.js) — ไกล: เมืองใหญ่เมืองละดวง · ใกล้: ดวงนั้นแตกออกเป็นไฟของเมือง เมืองเล็กค่อยติดตาม */
   cities(c,fast){
-    const s=sunVec(), band=this.band(), moon=this.moonlit(), CG=moon?'244,166,72':SKIN.cityGlow, CD=moon?'255,212,132':SKIN.cityDot;
-    for(let i=0;i<CITY.length;i++){
-      const v=CITY[i].v, m=CITY[i].m;
-      const d=v.x*s.x+v.y*s.y+v.z*s.z;
+    const {TOWNS,LIGHTS}=DriftTownLights, s=sunVec(), band=this.band(), P=this.lampPictures();
+    const {CX,CY,R}=this, cy=Math.cos(this.rotY),sy=Math.sin(this.rotY),cx=Math.cos(this.rotX),sx=Math.sin(this.rotX), base=c.globalAlpha;
+    const ease=(p,q,x)=>{ x=clamp((x-p)/(q-p),0,1); return x*x*(3-2*x); };
+    const put=(im,x,y,r,a)=>{ if(a<.012) return; c.globalAlpha=base*Math.min(1,a); c.drawImage(im,x-r,y-r,r*2,r*2); };
+    for(let i=0;i<TOWNS.length;i++){
+      const t=TOWNS[i], v=t.v, d=v[0]*s.x+v[1]*s.y+v[2]*s.z;
       if(d>band*.55) continue;
-      const r=this.rotate(v); if(r.z<.03) continue;
-      const p=this.project(r);
-      const night=clamp((band*.55-d)/(band*1.15),0,1);
-      /* ไฟเมืองคือสัญญาณ "มีคนอยู่ข้างล่าง" — เป็นสิ่งเดียวที่บอกว่ากลางคืนนี้ไม่ว่างเปล่า
-         จึงต้องสว่างพอ และกะพริบช้า ๆ ให้อ่านเป็นไฟ ไม่ใช่จุด */
-      const tw=1+Math.sin(T*(.6+m*.5)+i*2.399)*.16;
-      const a=(.20+.66*m)*night*(.4+.6*r.z)*tw;
-      if(a<.006) continue;
-      const rad=.65+m*1.5;
-      if(m>.45&&!fast){
-        const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,rad*4);
-        g.addColorStop(0,'rgba('+CG+','+Math.min(.5,a*(moon?.68:.55)).toFixed(3)+')');
-        g.addColorStop(1,'rgba('+CG+',0)');
-        c.fillStyle=g; c.beginPath(); c.arc(p.x,p.y,rad*4,0,6.2832); c.fill();
+      const z0=v[0]*sy+v[2]*cy, z=v[1]*sx+z0*cx; if(z<.03) continue;
+      const x=CX+(v[0]*cy-v[2]*sy)*R, y=CY-(v[1]*cx-z0*sx)*R, sp=t.sg*R*RAD, pad=30+t.reach*R;
+      if(x<-pad||y<-pad||x>W+pad||y>H+pad) continue;
+      const night=clamp((band*.55-d)/(band*1.15),0,1)*(.4+.6*z), open=t.n?ease(1.6,6,sp):0, m=t.far;
+      if(m>0){
+        /* กะพริบช้า ๆ ให้อ่านเป็นไฟ ไม่ใช่จุด */
+        const a=(.20+.66*m)*night*(1+Math.sin(T*(.6+m*.5)+i*2.399)*.12), rad=.65+m*1.5;
+        put(P.glow,x,y,rad*4+sp*open,a*(m>.45?.62:.3)*(1-.55*open));
+        put(P.core,x,y,rad*1.15,a*(1-open));
       }
-      c.fillStyle='rgba('+CD+','+Math.min(.85,a).toFixed(3)+')';
-      c.beginPath(); c.arc(p.x,p.y,rad,0,6.2832); c.fill();
+      const show=m>0?open:t.n?ease(2.2+.9/t.w,6,sp):0;
+      if(show<.02||fast&&t.w<2) continue;
+      const r=clamp(sp*.075,.62,1.5)*5.2;
+      for(let j=t.from,e=j+t.n;j<e;j++){
+        const L=LIGHTS[j], q=L.v, h=q[0]*sy+q[2]*cy;
+        put(P.lamp,CX+(q[0]*cy-q[2]*sy)*R,CY-(q[1]*cx-h*sx)*R,r,show*night*L.b*(.88+.12*Math.sin(T*1.7+L.ph)));
+      }
     }
+    c.globalAlpha=base;
+  },
+  /* ไฟวาดไว้ก่อนครั้งเดียว แล้วประทับซ้ำ สีเดียวกับมุมตามหลังทุกธีม: glow = วงแสง · core = ดวง · lamp = ทั้งคู่ในรูปเดียว */
+  lampPictures(){
+    if(this._lamps) return this._lamps;
+    const glow='242,168,82', dot='255,206,132';
+    const mk=(n,...parts)=>{ const v=document.createElement('canvas'); v.width=v.height=n; const x=v.getContext('2d');
+      for(const [r,stops] of parts){ const g=x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2*r); for(const [at,rgb,a] of stops) g.addColorStop(at,'rgba('+rgb+','+a+')'); x.fillStyle=g; x.fillRect(0,0,n,n); }
+      return v; };
+    const halo=k=>[1,[[0,glow,k],[.35,glow,.42*k],[1,glow,0]]], disc=(r,k)=>[r,[[0,dot,k],[.62,dot,k],[1,dot,0]]];
+    return this._lamps={glow:mk(64,halo(1)),core:mk(24,disc(1,1)),lamp:mk(64,halo(.3),disc(.24,.95))};
   },
   /* ยกความเข้มของซีกมืดขึ้นเล็กน้อยหลัง blit — ทำหน้าที่เหมือนหมอกบาง ๆ ในบรรยากาศ
      ความตัดจริงคุมด้วยความเข้มของพื้นมืดใน paint() ซึ่งถูก cache ไว้
@@ -13058,7 +13109,7 @@ function installPencilWorld(){
   // B changes the world palette only. Paper, routes and real solar time retain
   // the app's theme and journey logic. Theme changes invalidate the same cache.
   const originalScheme=applyScheme;
-  applyScheme=function(dark){originalScheme(dark);CFG.FOG=dark?.18:.44;if(dark){SKIN.atmo='198,161,102';SKIN.cityGlow='226,172,88';}G._key=null;};
+  applyScheme=function(dark){originalScheme(dark);CFG.FOG=dark?.18:.44;if(dark){SKIN.atmo='198,161,102';}G._key=null;};
   applyScheme(!!schemeNow);
   return {snapshot:()=>({style:'B / pencil-detail',gridVisible:false,sheen:scene.sheen,marks:detailMarks.length,verticesPerMark:4,worldAnchored:true,occlusion:true,cacheSampling:2,lines:{paints:lineDiagnostics.paints,fastPaints:lineDiagnostics.fastPaints,detailSwitches:lineDiagnostics.detailSwitches,maxPoseLagPx:lineDiagnostics.maxPoseLagPx},particles:{stars:qualityCount(preset.starCount,'distant'),foreground:qualityCount(preset.foreground,'foreground')},reduced:REDUCED}),outsideWorld};
 }

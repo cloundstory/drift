@@ -12,6 +12,7 @@
    CPU computes, GPU draws. DPR capped at 2. No post-process. */
 (function(root){
  'use strict';
+ const dep=(g,file)=>root[g]||(typeof require==='function'?require(file):null);
  const RAD=Math.PI/180,DEG=180/Math.PI,ER=6371;
  const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
  const fin=(x,d)=>Number.isFinite(x)?x:d;
@@ -72,17 +73,7 @@ const HATCH=(function(){
   }
   return new Float32Array(out);
 })();
-const CITY=[[13.75,100.5,10],[13.86,100.51,4],[13.6,100.6,4],[14.02,100.53,3],[18.79,98.98,5],[19.91,99.83,2],[18.29,99.49,2],[16.82,100.26,2],[15.7,100.14,2],
-  [16.43,102.83,3],[17.41,102.79,3],[14.97,102.1,4],[15.24,104.85,2],[14.35,100.57,2],[14.53,100.91,2],[14.8,100.65,1.5],[14.47,100.12,1.5],[14.02,99.53,1.5],
-  [13.54,99.81,1.5],[13.82,100.06,2],[12.57,99.96,2],[13.11,99.94,1.5],[12.93,100.88,3],[13.36,100.98,3],[12.68,101.28,2.5],[13.69,101.07,2],[12.61,102.1,1.5],
-  [11.81,99.8,1],[10.49,99.18,1.5],[9.14,99.33,2],[8.43,99.96,2],[7.01,100.47,3],[7.88,98.39,2.5],[17.97,102.63,3],[11.56,104.92,4],[13.36,103.86,2],[16.84,96.17,6],
-  [21.96,96.08,4],[3.14,101.69,6],[10.82,106.63,7],[16.88,99.13,1],[16.71,98.57,1],[17.01,99.82,1],[18.14,100.14,1],[18.78,100.78,1],[17.49,101.72,1],[17.88,102.74,1],
-  [17.16,104.15,1.5],[16.05,103.65,1.5],[14.88,103.49,1.5],[14.99,103.1,1.5],[16.48,99.52,1],[15.38,100.02,1],[15.19,100.13,1],[21.03,105.85,6],[16.05,108.2,3]];
-const LIGHTS=(function(){let sv=9137;const R=()=>{sv=(Math.imul(sv,1664525)+1013904223)>>>0;return sv/4294967296;},o=[];
-  for(const [la,lo,w] of CITY){const n=Math.round(5+w*3.2),sg=.05+.035*Math.sqrt(w);
-    for(let i=0;i<n;i++){const r=sg*Math.sqrt(-2*Math.log(R()+1e-6))*(i?1:.2),a=R()*6.283,lat=la+r*Math.sin(a),lng=lo+r*Math.cos(a)/Math.cos(la*RAD);
-      o.push({v:toXYZ(lat,lng),b:(.45+.55*R())*(i<3?1:.75),w,ph:R()*6.28});}}
-  return o;})();
+const {LIGHTS,TOWNS}=dep('DriftTownLights','./town-lights.js');   /* the globe lights the same lamps */
 const CDIM=[[.035,.11,1.0,1.5,.8,1.15],[.04,.09,2.4,3.8,.42,.6],[.018,.05,.85,1.3,.55,.75],[.06,.14,2.0,3.4,.28,.45],[.08,.13,1.05,1.35,1.45,1.85]];
 const PAL_L=[[-12,[.30,.33,.48],[.36,.37,.52],[.72,.74,.92],[.52,.54,.74],[.5,.46,.62],0],
   [-5,[.46,.5,.72],[.84,.63,.70],[.96,.64,.68],[.52,.54,.78],[.88,.64,.74],.72],
@@ -125,7 +116,6 @@ function skin(dark){return dark?{
  const hailOf=c=>c===99?1:c===96?.55:0;
 const snowOf=c=>c===71||c===77?.55:c===73||c===85?.8:c===75||c===86?1:0;
  const FLAKES=(()=>{const r=lcg(90210);return Array.from({length:1700},()=>({x:r(),y:r(),z:r(),s:.7+.6*r(),p:r()*6.28}));})();
- const dep=(g,file)=>root[g]||(typeof require==='function'?require(file):null);
 
  /* The letter's paper, used twice: the chase view and the sheet over the globe (createPaper) draw with one shader, one mesh, one cloth. */
  const progOf=gl=>{
@@ -939,11 +929,11 @@ void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`)
    const GV=(1-INC)*(1-smooth(.55,.85,LFT))*(1-.8*FGK);if(GV>.01)drawSeg(coast,0,S.coastA*GV,.62*zw,S.dayInk,S.nightCoast,S.coastNight*GV);
    /* ไฟเมือง: ติดเมื่อพื้นตรงนั้นมืดแล้ว ใกล้กล้องใหญ่ ไกลเล็ก */
    {const lc=dark?[1,.8,.5]:[1,.84,.56],lg=dark?[.95,.66,.32]:[.98,.72,.38];
-    for(const L of LIGHTS){const d=dot3(L.v,sunW);if(d>.02)continue;const nk=(1-smooth(-.12,.01,d))*GV;
+    for(const t of TOWNS){if(dot3(t.v,lw)<.94||dot3(t.v,sunW)>.06)continue;for(let i=t.from,e=i+t.n;i<e;i++){const L=LIGHTS[i],d=dot3(L.v,sunW);if(d>.02)continue;const nk=(1-smooth(-.12,.01,d))*GV;
      const p=proj(L.v);if(p.z<=0||p.x<-10||p.x>W+10||p.y<-10||p.y>H+10)continue;
      const sz=clamp(CH.F*6/(Math.max(p.d,1e-5)*ER),.5,3.2);
      const tw=REDUCED?1:.88+.12*Math.sin(T*1.7+L.ph);
-     pushS(p.x,p.y,sz*3.2,2,lg,.16*nk*L.b*tw);pushS(p.x,p.y,Math.max(.55,sz*.55),0,lc,.85*nk*L.b*tw);}
+     pushS(p.x,p.y,sz*3.2,2,lg,.16*nk*L.b*tw);pushS(p.x,p.y,Math.max(.55,sz*.55),0,lc,.85*nk*L.b*tw);}}
     flushS();}
 
    /* ท่าทางของกระดาษ: DriftPaperCloth flight (APW 2005) fed with the real wind at the letter, as the study's PO block */
