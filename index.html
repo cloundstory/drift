@@ -231,7 +231,7 @@ button{font:inherit;color:var(--txt);background:none;border:0;cursor:pointer}
 .sheet.on{display:block;animation:rise .32s cubic-bezier(.2,.7,.3,1)}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .wrap{max-width:540px;margin:0 auto}
-.close{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:10px;z-index:2;font-size:var(--t-sub);letter-spacing:.02em;color:var(--dim);padding:12px 14px}
+.close{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:10px;z-index:2;font-size:var(--t-sub);letter-spacing:.02em;color:var(--dim);padding:12px 14px;border-radius:999px;background:rgb(var(--sheet-a))}
 .act{font-size:var(--t-tiny);letter-spacing:.34em;color:var(--faint);margin-bottom:9px}
 /* ⚠️ `.act` ตั้ง .34em ไว้สำหรับคำละติน (drift · Write · let's drift) ซึ่งเป็นลายมือชื่อของแอป
    ป้ายภาษาไทยที่มาใช้คลาสเดียวกันจะแตกเป็นชิ้น — "มีค น ให้ที่อ ยู่ คุณ" (ข้อ 121)
@@ -385,6 +385,10 @@ body.drifting #status,body.drifting #bottom{opacity:var(--release-ui,0);pointer-
 
 .grp{font-size:var(--t-tiny);letter-spacing:.03em;color:var(--faint);margin:16px 0 2px}
 .grp:first-child{margin-top:0}
+/* หัวหมวดในหน้าตั้งค่า — ข้อความจริงที่ต้องอ่าน จึงใช้ --dim ไม่ใช่ --faint (ข้อ 159) */
+h3.grp{font-weight:normal;color:var(--gold-ink);margin:30px 0 4px;padding:0 4px}
+.mrow .hint{flex:1 0 100%;font-size:var(--t-tiny);line-height:1.7;color:var(--dim)}
+.mrow em.clip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- หน้าแลกที่อยู่ (ข้อ 143.4) ----------
    QR เป็นของหลักของหน้านี้ ไม่ใช่ของแถม — วางกลาง มีกรอบให้มันเป็นวัตถุที่ยื่นให้คนอื่นดู
@@ -843,7 +847,7 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
     <button class="btn wide gold" id="btnInstall" hidden style="margin-top:12px">เพิ่มเลย</button>
     <div class="rule"></div>
     <p class="note faint" style="text-align:left">ระหว่างนี้ ถ้ายังไม่อยากติดตั้ง —
-    กด <b style="font-weight:normal">Export JSON</b> ในบัญชีเก็บไฟล์สำรองไว้ก็ได้</p>
+    กด <b style="font-weight:normal">สำรองข้อมูล</b> ในหน้าตั้งค่าเก็บไฟล์ไว้ก็ได้</p>
   </div>
 </section>
 
@@ -964,8 +968,12 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
          **ไม่มีวันเห็นโหมดสว่างของแอปเลยสักครั้ง** และทางเดียวที่จะเห็นคือ
          ออกไปเปลี่ยนตั้งค่าทั้งเครื่อง ซึ่งไม่มีใครทำเพื่อดูแอปเดียว
          ⓘ อยู่ในหน้าตั้งค่า ไม่ใช่หน้าแรก — ไม่ขัดข้อ 100.2 ที่ว่าหน้าแรกมีสี่อย่าง -->
+    <h3 class="grp">ตัวฉัน</h3>
+    <button class="mrow" id="mAccount"><b>ชื่อและต้นทาง</b><em class="clip" id="mAccountNote"></em></button>
+
+    <h3 class="grp">การแสดงผล</h3>
     <div class="mrow seg"><b>โหมดสี</b>
-      <div class="segs" id="segScheme">
+      <div class="segs" id="segScheme" role="group" aria-label="โหมดสี">
         <button data-v="auto">ตามเครื่อง</button>
         <button data-v="light">สว่าง</button>
         <button data-v="dark">มืด</button>
@@ -978,11 +986,46 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
         <button data-v="low" aria-pressed="false">เบา</button>
       </div>
     </div>
-    <button class="mrow" id="mAccount"><b>บัญชี</b><em>ชื่อ · ต้นทาง · ข้อมูล</em></button>
+    <div class="mrow seg"><b>การเคลื่อนไหว</b>
+      <div class="segs" id="segMotion" role="group" aria-label="การเคลื่อนไหว">
+        <button data-v="auto">ตามเครื่อง</button>
+        <button data-v="less">ลดลง</button>
+      </div>
+    </div>
+
+    <h3 class="grp">จดหมาย</h3>
+    <div class="mrow seg"><b>แจ้งเตือนเมื่อถึง</b>
+      <div class="segs" id="segNotify" role="group" aria-label="แจ้งเตือนเมื่อจดหมายถึง">
+        <button data-v="1">เปิด</button>
+        <button data-v="0">ปิด</button>
+      </div>
+      <span class="hint">เตือนได้เฉพาะตอนเปิด drift ค้างไว้ ถ้าจะปิดแอป ใช้ “เตือนด้วยปฏิทิน” ในหน้าจดหมายแทน</span>
+    </div>
+    <div class="mrow seg"><b>กรองคำที่อาจทำร้าย</b>
+      <div class="segs" id="segWF" role="group" aria-label="กรองคำที่อาจทำร้าย">
+        <button data-v="1">เปิด</button>
+        <button data-v="0">ปิด</button>
+      </div>
+      <span class="hint">เบลอจดหมายขาเข้าที่มีคำเหยียด ข่มขู่ หรือคุกคามทางเพศ เปิดอ่านเองได้เสมอ ตรวจในเครื่องนี้เท่านั้น</span>
+    </div>
+    <button class="mrow" id="mRecv"><b>รับจดหมายจากรหัส</b><em>เมื่อเปิดลิงก์ไม่ได้</em></button>
+
+    <h3 class="grp">ความเป็นส่วนตัวและข้อมูล</h3>
+    <button class="mrow" id="mPrivacy"><b>อะไรออกจากเครื่องนี้บ้าง</b></button>
+    <button class="mrow" id="mData"><b>ข้อมูลในเครื่อง</b><em>สำรอง · นำเข้า · ล้าง</em></button>
+
+    <h3 class="grp">ช่วยเหลือ</h3>
     <button class="mrow" id="mInstall"><b>เพิ่มลงหน้าจอโฮม</b><em id="mInstallNote"></em></button>
     <button class="mrow" id="mBug"><b>แจ้งปัญหา</b><em id="mBugNote"></em></button>
     <div class="rule"></div>
-    <p class="note faint">ลมและอากาศจาก Open-Meteo</p>
+    <div class="note" style="margin-top:12px;line-height:1.7">
+      ลมและอากาศจาก <b style="font-weight:normal">Open-Meteo</b>
+      (<a href="https://open-meteo.com/" target="_blank" rel="noopener"
+          style="color:inherit">open-meteo.com</a>) · CC-BY 4.0<br>
+      ชายฝั่งและไฟเมืองจาก Natural Earth (public domain)<br>
+      ชื่อสถานที่จากตำแหน่ง © ผู้ร่วมสร้าง OpenStreetMap<span class="gl-only"><br>
+      เมฆรอบโลกดัดแปลงจากพยากรณ์ <b style="font-weight:normal">NOAA GFS</b></span>
+    </div>
   </div>
 </section>
 
@@ -1108,7 +1151,7 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
       <button class="btn" id="btnShare">ส่งต่อ…</button>
     </div>
     <button class="btn wide" id="btnFile" style="margin-top:8px">บันทึกเป็นไฟล์ (ส่งแทนลิงก์ได้)</button>
-    <div class="warn" id="sentWarn">ลิงก์นี้คือตัวจดหมาย ส่งให้ผู้รับทางแชท — จดหมายเดินทางต่อเองแม้ยังไม่มีใครเปิด หน้าแอปรอให้ลมพาไปถึงก่อนเปิดอ่าน แต่เนื้อหาในลิงก์ยังไม่เข้ารหัส ผู้ถือลิงก์อ่านได้ก่อนถึง จึงควรส่งให้ผู้รับที่คุณตั้งใจให้เท่านั้น<br><br>ถ้าแอปแชทตัดลิงก์ขาด ให้ส่งเป็นไฟล์แทน — ผู้รับกด “ตั้งค่า → บัญชี → Import JSON” ได้ผลเหมือนกัน</div>
+    <div class="warn" id="sentWarn">ลิงก์นี้คือตัวจดหมาย ส่งให้ผู้รับทางแชท — จดหมายเดินทางต่อเองแม้ยังไม่มีใครเปิด หน้าแอปรอให้ลมพาไปถึงก่อนเปิดอ่าน แต่เนื้อหาในลิงก์ยังไม่เข้ารหัส ผู้ถือลิงก์อ่านได้ก่อนถึง จึงควรส่งให้ผู้รับที่คุณตั้งใจให้เท่านั้น<br><br>ถ้าแอปแชทตัดลิงก์ขาด ให้ส่งเป็นไฟล์แทน — ผู้รับกด “ตั้งค่า → ข้อมูลในเครื่อง → นำเข้าไฟล์สำรอง” ได้ผลเหมือนกัน</div>
   </div>
 </section>
 
@@ -1123,46 +1166,38 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 </section>
 
 <section class="sheet" id="vault">
-  <button class="close" data-close>ปิด</button>
+  <button class="close" data-back>กลับ</button>
   <div class="wrap">
-    <h2>บัญชี</h2>
-    <p class="sub">เก็บในเครื่องนี้เท่านั้น — ล้างข้อมูลเบราว์เซอร์แล้วหาย</p>
+    <h2>ชื่อและต้นทาง</h2>
+    <p class="sub">เก็บในเครื่องนี้เท่านั้น</p>
     <label class="f"><span>ชื่อคุณ</span><input id="vName" placeholder="ชื่อที่จะปรากฏบนจดหมาย"></label>
     <label class="f"><span>ที่อยู่ของคุณ (ต้นทาง)</span><input id="vPlace" placeholder="พิมพ์ชื่อเมือง" autocomplete="off"></label>
     <div class="hits" id="vHits"></div>
     <div class="note" id="vOrigin"></div>
     <button class="btn ghost" id="btnHere" style="margin-top:6px;font-size:var(--t-sub)">ใช้ตำแหน่งปัจจุบัน</button>
-    <div class="rule"></div>
-    <div class="row">
-      <button class="btn" id="btnExport">Export JSON</button>
-      <button class="btn" id="btnImport">Import JSON</button>
-    </div>
-    <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
-    <div class="rule"></div>
-    <label class="f"><span>รับจดหมายจากรหัส</span>
+  </div>
+</section>
+
+<section class="sheet" id="code">
+  <button class="close" data-back>กลับ</button>
+  <div class="wrap">
+    <h2>รับจดหมายจากรหัส</h2>
+    <p class="sub">ใช้ตอนแชทตัดลิงก์ขาด หรือเปิดลิงก์ตรง ๆ ไม่ได้</p>
+    <label class="f"><span>ลิงก์หรือรหัส</span>
       <textarea id="vCode" placeholder="วางลิงก์ทั้งอัน หรือเฉพาะรหัสหลัง # ก็ได้" style="min-height:84px;font-family:ui-monospace,Menlo,monospace;font-size:var(--t-sub);line-height:1.5"></textarea></label>
     <button class="btn wide" id="btnCode">รับจดหมาย</button>
-    <div class="note" style="margin-top:8px">ใช้ตอนแชทตัดลิงก์ขาด หรือเปิดลิงก์ตรง ๆ ไม่ได้</div>
-    <div class="rule"></div>
-    <label class="f" style="display:flex;align-items:flex-start;gap:10px;margin-bottom:0">
-      <input type="checkbox" id="vWF" checked style="width:auto;margin-top:4px;accent-color:#c69a54">
-      <span style="letter-spacing:0;font-size:var(--t-sub);color:var(--txt);text-transform:none">กรองคำที่อาจทำร้าย
-        <span style="display:block;font-size:var(--t-tiny);color:var(--faint);line-height:1.7">
-        เบลอจดหมายขาเข้าที่มีคำเหยียด ข่มขู่ หรือคุกคามทางเพศ — เปิดอ่านเองได้เสมอ<br>
-        ตรวจในเครื่องนี้เท่านั้น ไม่มีอะไรถูกส่งออก</span></span>
-    </label>
-    <div class="rule"></div>
-    <div class="rule"></div>
-    <div class="note" id="vStat"></div>
-    <div class="rule"></div>
-    <!-- ⚠️ สีเตือนต้องมีคู่มืด — แดงเข้มบนพื้นเข้มได้ 2.33:1 ซึ่งอ่านไม่ออก (ข้อ 159) -->
-    <button class="btn wide ghost danger" id="btnWipe">ล้างข้อมูลทั้งหมด</button>
-    <!-- ข้อ 78 — เปิดเผยทุกอย่างที่ออกจากเครื่อง
-         เครดิตแหล่งข้อมูลกับการบอกว่าข้อมูลผู้ใช้ถูกส่งออกไป *เป็นคนละเรื่องกัน*
-         ของเดิมมีแต่เครดิต ซึ่งถูกต้องตาม CC-BY แต่ไม่ได้บอกใครเลยว่าพิกัดถูกส่งออกไป -->
-    <div class="rule" style="margin-top:16px"></div>
+  </div>
+</section>
+
+<!-- ข้อ 78 — เปิดเผยทุกอย่างที่ออกจากเครื่อง
+     เครดิตแหล่งข้อมูลกับการบอกว่าข้อมูลผู้ใช้ถูกส่งออกไป *เป็นคนละเรื่องกัน* เครดิตอยู่ท้ายหน้าตั้งค่า
+     ⛔ เพิ่มปลายทางใหม่เมื่อไหร่ ต้องมาเพิ่มบรรทัดที่นี่ด้วย -->
+<section class="sheet" id="privacy">
+  <button class="close" data-back>กลับ</button>
+  <div class="wrap">
+    <h2>อะไรออกจากเครื่องนี้บ้าง</h2>
+    <p class="sub">drift ไม่มีเซิร์ฟเวอร์ของตัวเอง และไม่มีตัวติดตามการใช้งาน</p>
     <div class="note" style="line-height:1.7">
-      <b style="font-weight:normal">อะไรออกจากเครื่องนี้บ้าง</b><br>
       · <b style="font-weight:normal">ต้นทางและปลายทางโดยประมาณ พร้อมจุดตามเส้นทาง</b> ถูกส่งไปยัง Open-Meteo
         เพื่อขอลมและอากาศ — ตำแหน่งที่คุณตั้งใหม่ปัดให้หยาบราว 11 กม. ก่อนเก็บ<br>
       · <b style="font-weight:normal">ชื่อสถานที่ที่คุณพิมพ์ค้นหา</b> ถูกส่งไปยัง Open-Meteo เพื่อหาพิกัด<br>
@@ -1175,15 +1210,28 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
       · <b style="font-weight:normal">รายชื่อและจดหมาย</b> เก็บในเบราว์เซอร์ และรวมอยู่ในไฟล์สำรองที่คุณส่งออกเอง<br>
       · <b style="font-weight:normal">เนื้อจดหมายอยู่ในลิงก์ที่คุณส่ง</b> ผู้ถือลิงก์หรือไฟล์อ่านเนื้อหาได้
         แม้หน้าแอปจะยังรอให้เดินทางถึง รุ่นนี้ยังไม่เข้ารหัสแบบ E2EE
-        และข้อมูลในเบราว์เซอร์กับไฟล์สำรองเป็นข้อความที่อ่านได้
+        และข้อมูลในเบราว์เซอร์กับไฟล์สำรองเป็นข้อความที่อ่านได้<br>
+      · <b style="font-weight:normal">ที่อยู่ IP ของคุณ</b> GitHub ที่เก็บแอปกับแผนที่ลม, Open-Meteo และ OpenStreetMap
+        เห็นได้เหมือนเว็บอื่นทุกเว็บที่คุณเปิด
     </div>
-    <div class="note" style="margin-top:12px;line-height:1.7">
-      ลมและอากาศทั้งหมดมาจาก <b style="font-weight:normal">Open-Meteo</b>
-      (<a href="https://open-meteo.com/" target="_blank" rel="noopener"
-          style="color:inherit">open-meteo.com</a>) · CC-BY 4.0<br>
-      ชายฝั่งจาก Natural Earth (public domain)<span class="gl-only"><br>
-      เมฆรอบโลกดัดแปลงจากพยากรณ์ <b style="font-weight:normal">NOAA GFS</b></span>
+  </div>
+</section>
+
+<section class="sheet" id="data">
+  <button class="close" data-back>กลับ</button>
+  <div class="wrap">
+    <h2>ข้อมูลในเครื่อง</h2>
+    <p class="sub">เก็บในเบราว์เซอร์นี้ที่เดียว ล้างข้อมูลเบราว์เซอร์แล้วหาย</p>
+    <div class="note" id="vStat"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="btnExport">สำรองข้อมูล</button>
+      <button class="btn" id="btnImport">นำเข้าไฟล์สำรอง</button>
     </div>
+    <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
+    <div class="note" style="margin-top:8px">ไฟล์สำรองมีจดหมาย รายชื่อ และการตั้งค่า ใครเปิดไฟล์ก็อ่านได้ เก็บไว้ในที่ของคุณเอง</div>
+    <div class="rule" style="margin-top:34px"></div>
+    <!-- ⚠️ สีเตือนต้องมีคู่มืด — แดงเข้มบนพื้นเข้มได้ 2.33:1 ซึ่งอ่านไม่ออก (ข้อ 159) -->
+    <button class="btn wide ghost danger" id="btnWipe">ล้างข้อมูลทั้งหมด</button>
   </div>
 </section>
 
@@ -6071,7 +6119,7 @@ function kindWord(k,wc){
 const col = a => 'rgba(84,90,104,'+a+')';
 const frac = v => v-Math.floor(v);
 const MOTION_QUERY=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):null;
-let REDUCED=!!(MOTION_QUERY&&MOTION_QUERY.matches);
+let REDUCED=!!(MOTION_QUERY&&MOTION_QUERY.matches)||LS.get('lw.v1.motion')==='less';
 document.documentElement.classList.toggle('rm',REDUCED);
 
 /* Adaptive quality affects secondary atmosphere only. Geometry, geographic
@@ -8474,9 +8522,18 @@ function closeSheet(restore=true){
   }
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet);
+/* หน้าย่อยของตั้งค่า: กลับไปแถวเดิมที่กดเข้ามา ไม่ใช่ทิ้งไว้ที่ลูกโลก */
+let menuAt=null;
+function openMenu(){ syncBugNote(); paintSegs(); paintQuality(); paintMotion(); paintNotify(); paintFilter(); paintMe(); openSheet('menu'); }
+function fromMenu(id){ menuAt={y:$('#menu').scrollTop,el:document.activeElement}; openSheet(id); }
+function backToMenu(){
+  const at=menuAt; menuAt=null; openMenu();
+  if(at){ $('#menu').scrollTop=at.y; if($('#menu').contains(at.el)) at.el.focus({preventScroll:true}); }
+}
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=backToMenu);
 addEventListener('keydown',e=>{
   if(!sheetOpen) return;
-  if(e.key==='Escape'){ e.preventDefault(); closeSheet(); return; }
+  if(e.key==='Escape'){ e.preventDefault(); $('#'+sheetOpen+' [data-back]')?backToMenu():closeSheet(); return; }
   if(e.key!=='Tab') return;
   const el=$('#'+sheetOpen), items=[...el.querySelectorAll('button,input,textarea,select,a[href],[tabindex]')]
     .filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length);
@@ -10004,7 +10061,12 @@ function setMotionPreference(reduced){
   const paper=$('#cSheet'); if(paper) paper.style.transform='none';
   candleSet(50,-7,.15); RENDER.start();
 }
-function syncMotion(){ setMotionPreference(MOTION_QUERY&&MOTION_QUERY.matches); }
+/* เครื่องขอให้ลด = ลดเสมอ · ปุ่มในตั้งค่าเพิ่มการลดได้ แต่ฝืนเครื่องไม่ได้ */
+const K_MOTION='lw.v1.motion';
+function motionPref(){ return LS.get(K_MOTION)==='less'?'less':'auto'; }
+function setMotionPref(v){ storageNotice(LS.set(K_MOTION,v==='less'?'less':'auto')); syncMotion(); paintMotion(); }
+function paintMotion(){ document.querySelectorAll('#segMotion button').forEach(b=>{ const on=b.dataset.v===motionPref(); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }
+function syncMotion(){ setMotionPreference(motionPref()==='less'||!!(MOTION_QUERY&&MOTION_QUERY.matches)); }
 if(MOTION_QUERY){
   if(MOTION_QUERY.addEventListener) MOTION_QUERY.addEventListener('change',syncMotion);
   else if(MOTION_QUERY.addListener) MOTION_QUERY.addListener(syncMotion);
@@ -10609,7 +10671,7 @@ async function openPort(pt){
     : 'ยังไม่มีข้อมูลอากาศที่ใช้ได้สำหรับที่นั่น';
 }
 
-$('#btnMenu').onclick=()=>{ syncBugNote(); paintSegs(); paintQuality(); openSheet('menu'); };
+$('#btnMenu').onclick=openMenu;
 /* ⚠️ ผูกที่ตัวกลุ่มไม่ใช่ทีละปุ่ม — ปุ่มถูกวาดจาก markup คงที่ก็จริง
    แต่ event เดียวคุมทั้งสามอันได้ และเพิ่มทางเลือกที่สี่ทีหลังไม่ต้องแก้ตรงนี้ */
 $('#segScheme').onclick=e=>{
@@ -10617,7 +10679,13 @@ $('#segScheme').onclick=e=>{
   setSchemePref(b.dataset.v);
 };
 $('#segQuality').onclick=e=>{const b=e.target.closest('button[data-v]');if(b)setRenderQuality(b.dataset.v);};
-$('#mAccount').onclick=()=>{ showMe(); openSheet('vault'); };
+$('#mAccount').onclick=()=>{ showMe(); fromMenu('vault'); };
+$('#mRecv').onclick=()=>fromMenu('code');
+$('#mPrivacy').onclick=()=>fromMenu('privacy');
+$('#mData').onclick=()=>{ showMe(); fromMenu('data'); };
+$('#segMotion').onclick=e=>{ const b=e.target.closest('button[data-v]'); if(b) setMotionPref(b.dataset.v); };
+$('#segNotify').onclick=e=>{ const b=e.target.closest('button[data-v]'); if(b) setNotify(b.dataset.v==='1'); };
+$('#segWF').onclick=e=>{ const b=e.target.closest('button[data-v]'); if(b){ storageNotice(LS.set('drift.wf',b.dataset.v)); paintFilter(); } };
 $('#mInstall').onclick=openInstall;
 
 /* ---------- ท่าเรือ (ข้อ 140) ----------
@@ -10975,10 +11043,12 @@ function wireSearch(inputSel,hitsSel,onPick){
 
 /* ---------- คลัง / ตัวตน ---------- */
 let meDraft=null;
+function pressSeg(sel,v){ document.querySelectorAll(sel+' button').forEach(b=>{ const on=b.dataset.v===v; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }
+function paintFilter(){ pressSeg('#segWF',wfOn()?'1':'0'); }
+function paintMe(){ const me=store.me(); $('#mAccountNote').textContent=me?[me.name,me.lat!=null?me.place:''].filter(Boolean).join(' · ')||'ยังไม่ได้ตั้ง':'ยังไม่ได้ตั้ง'; }
 function showMe(){
   const me=store.me();
   $('#vName').value = me?me.name||'':'';
-  $('#vWF').checked = wfOn();
   $('#vPlace').value = me?me.place||'':'';
   $('#vOrigin').textContent = me&&me.lat!=null ? 'ต้นทาง: '+me.place : 'ยังไม่ได้ตั้งต้นทาง — จำเป็นก่อนส่งจดหมาย';
   const list=store.letters();
@@ -11426,7 +11496,7 @@ function completeRelease(session,result){
   if(location.protocol==='file:'){
     $('#sentWarn').innerHTML='<b style="font-weight:normal;color:var(--alert)">ลิงก์นี้เปิดได้เฉพาะเครื่องคุณ</b> '
       +'เพราะแอปกำลังรันจากไฟล์ในเครื่อง (file://) — ส่งเป็น <b style="font-weight:normal">ไฟล์จดหมาย</b> แทน '
-      +'แล้วให้ผู้รับกด “บัญชี → Import” หรือเอาแอปขึ้น host ก่อนแล้วค่อยส่งลิงก์';
+      +'แล้วให้ผู้รับกด “ตั้งค่า → ข้อมูลในเครื่อง → นำเข้าไฟล์สำรอง” หรือเอาแอปขึ้น host ก่อนแล้วค่อยส่งลิงก์';
   }
   if(url.length>CFG.URL_WARN) toast('ลิงก์ยาวผิดปกติ — บางแอปแชทอาจตัดสั้น');
   $('#cTo').value=''; $('#cBody').value=''; $('#cHits').innerHTML=''; $('#cPlace').value='';
@@ -11537,7 +11607,7 @@ function openRead(L){
       +'<div class="row"><button class="btn" id="btnCal">เตือนด้วยปฏิทิน</button>'
       +'<button class="btn" id="btnNoti">เตือนในเบราว์เซอร์</button></div>';
     $('#btnCal').onclick=()=>calendarFor(L);
-    $('#btnNoti').onclick=askNotify;
+    $('#btnNoti').onclick=()=>setNotify(true);
   }else{
     stage.innerHTML='<div class="paperwrap" id="rPaper">'
       +(sheet?'':'<canvas id="rCanvas"></canvas><div class="ptext"><div>'+esc(L.bd)+'</div><div class="sig">— '+esc(safeName(L.f.n))+'</div></div>')
@@ -11761,6 +11831,29 @@ async function receiveFromCode(){
 }
 
 /* ---------- แจ้งเตือนตอนถึง (เท่าที่ทำได้โดยไม่มี backend) ---------- */
+const K_NOTIFY='lw.v1.notify';
+function notifyOn(){ return !!window.Notification && Notification.permission==='granted' && LS.get(K_NOTIFY)!=='0'; }
+function paintNotify(){ document.querySelectorAll('#segNotify button').forEach(b=>{ const on=b.dataset.v===(notifyOn()?'1':'0'); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }
+async function setNotify(want){
+  if(!want){ LS.set(K_NOTIFY,'0'); paintNotify(); return; }
+  if(!window.Notification) toast(isIOS()&&!standalone()?'ต้องเพิ่ม drift ลงหน้าจอโฮมก่อน แล้วเปิดจากไอคอนนั้น':'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
+  else{
+    let p=Notification.permission;
+    try{ if(p==='default') p=await Notification.requestPermission(); }catch(e){}
+    if(p==='granted'){ LS.set(K_NOTIFY,'1'); toast('จะเตือนตอนจดหมายถึง ถ้าเปิด drift ค้างไว้'); }
+    else toast('เบราว์เซอร์ยังไม่อนุญาต เปิดสิทธิ์แจ้งเตือนของเว็บนี้ก่อน');
+  }
+  paintNotify();
+}
+/* ⚠️ มือถือไม่ให้หน้าเว็บสร้าง Notification เอง (แอนดรอยด์โยน error, iOS ไม่มีผล) ต้องผ่าน service worker */
+async function showNote(body){
+  if(!notifyOn()) return;
+  try{
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    if(reg&&reg.showNotification) await reg.showNotification('drift',{body});
+    else new Notification('drift',{body});
+  }catch(e){}
+}
 function notifyArrivals(){
   let changed=false;
   store.letters().forEach(L=>{
@@ -11769,15 +11862,10 @@ function notifyArrivals(){
     if(!st.arrived&&!st.gone) return;
     L.nf=1; store.put(L); changed=true;
     const msg = st.gone ? 'จดหมายจาก '+L.f.n+' หลงทางไปกับลม' : 'จดหมายจาก '+L.f.n+' ถึงแล้ว';
-    try{ if(window.Notification && Notification.permission==='granted') new Notification('drift',{body:msg}); }catch(e){}
+    showNote(msg);
     toast(msg);
   });
   if(changed) refreshDock();
-}
-function askNotify(){
-  if(!window.Notification) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
-  if(Notification.permission==='granted') return toast('เปิดแจ้งเตือนไว้แล้ว');
-  Notification.requestPermission().then(p=>toast(p==='granted'?'จะเตือนให้ตอนจดหมายถึง (ถ้าเปิดแอปค้างไว้)':'ไม่ได้รับอนุญาต'));
 }
 /* .ics = ให้ปฏิทินในเครื่องเตือนแทน — ไม่ต้องเปิดแอปค้าง */
 function calendarFor(L){
@@ -11812,8 +11900,10 @@ function download(blob,name){
   a.href=URL.createObjectURL(blob); a.download=name;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-const ARCHIVE_PREFS=['lw.v1.intro','lw.v1.inst','lw.v1.scheme','lw.v1.quality','drift.wf'];
+const ARCHIVE_PREFS=['lw.v1.intro','lw.v1.inst','lw.v1.scheme','lw.v1.quality','lw.v1.motion','lw.v1.notify','drift.wf'];
 const OWN_KEYS=[K.LETTERS,K.ME,K.PORTS,DRAFT_KEY,...ARCHIVE_PREFS,'drift.rgeo',K_ERR,'lw.probe','drift.lock'];
+const PREF_VALUES={'lw.v1.scheme':['auto','light','dark'],'lw.v1.quality':['auto','high','low'],'lw.v1.motion':['auto','less']};
+const prefOK=(key,value)=>(PREF_VALUES[key]||['0','1']).includes(value);
 function backupData(){
   const settings={};
   for(const key of ARCHIVE_PREFS){ const value=LS.get(key); if(value!==null) settings[key]=value; }
@@ -11871,8 +11961,7 @@ function importArchive(d){
     if(typeof d.settings!=='object'||Array.isArray(d.settings)) throw new Error('bad settings');
     for(const key of ARCHIVE_PREFS){
       const value=d.settings[key]; if(value==null) continue;
-      const valid=key==='lw.v1.scheme'?['auto','light','dark'].includes(value):key==='lw.v1.quality'?['auto','high','low'].includes(value):['0','1'].includes(value);
-      if(!valid) throw new Error('bad preference');
+      if(!prefOK(key,value)) throw new Error('bad preference');
       if(LS.get(key)===null) entries.push([key,value]);
     }
   }
@@ -11896,7 +11985,7 @@ $('#fileIn').onchange=e=>{
     try{
       const d=JSON.parse(r.result);
       const result=importArchive(d);
-      windAgain(); syncScheme(); syncRenderQuality(); showMe(); syncOriginNote(); refreshDock();
+      windAgain(); syncScheme(); syncRenderQuality(); syncMotion(); showMe(); syncOriginNote(); refreshDock();
       if(result.saved) toast('นำเข้า '+result.added+' ฉบับ และ '+result.addedPorts+' ที่อยู่');
       else storageNotice(false);
     }catch(err){ toast('ไฟล์ไม่ถูกต้อง'); }
@@ -11911,7 +12000,7 @@ $('#btnWipe').onclick=()=>{
   const ok=wipeLocalData();
   previewOff(); selected=null; current=null; pending=null; pendPort=null; viewPort=null;
   pendTo=null; pendPortTo=null; inboxPort=null; inboxMode=null; readyLink=''; meDraft=null;
-  windAgain(); syncScheme(); syncRenderQuality(); showMe(); syncOriginNote(); refreshDock();
+  windAgain(); syncScheme(); syncRenderQuality(); syncMotion(); showMe(); syncOriginNote(); refreshDock();
   toast(ok?'ล้างแล้ว — โปรดตรวจไฟล์สำรองที่ดาวน์โหลด':'ล้างในรอบนี้แล้ว แต่เบราว์เซอร์ไม่อนุญาตให้ลบข้อมูลที่เก็บไว้');
 };
 /* ---------- ทำไมหาตำแหน่งไม่ได้ (ข้อ 109) ----------
@@ -11960,10 +12049,6 @@ $('#btnOHere').onclick=()=>{
   }, geoFail, {timeout:15000, maximumAge:60000});
 };
 $('#vName').addEventListener('change',saveMe);
-$('#vWF').addEventListener('change',e=>{
-  LS.set('drift.wf', e.target.checked?'1':'0');
-  toast(e.target.checked?'เปิดตัวกรองแล้ว':'ปิดตัวกรองแล้ว');
-});
 wireSearch('#cPlace','#cHits',r=>{ pendTo=r; syncDist(); });
 /* พิมพ์เองเมื่อไหร่ ผู้รับคือสิ่งที่พิมพ์ ไม่ใช่คนที่เคยแตะไว้ (ข้อ 110.4) */
 $('#cTo').addEventListener('input',()=>{ pendPortTo=null; });
@@ -12884,11 +12969,10 @@ function paintSegs(){
   /* ⛔ สวิตช์ใหญ่ปิดอยู่ = ปุ่มนี้กดแล้วไม่มีอะไรเกิดขึ้น จึงต้องไม่มีให้กด
      กฎเดียวกับที่ทำให้ปุ่ม drift port เคยหายไป (ข้อ 149) — แต่รอบนี้ถูกต้อง
      เพราะแถวนี้ *ว่างจริง* ตอนปิด ต่างจากหน้า drift port ที่ไม่เคยว่าง */
-  const row=document.querySelector('#menu .mrow.seg');
+  const row=$('#segScheme').closest('.mrow');
   if(row) row.hidden = !DARK_MODE;
   const v=schemePref();
-  document.querySelectorAll('#segScheme button').forEach(b=>
-    b.classList.toggle('on', b.dataset.v===v));
+  pressSeg('#segScheme',v);
 }
 function syncScheme(){
   const pref=schemePref();

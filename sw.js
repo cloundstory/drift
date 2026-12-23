@@ -1,6 +1,6 @@
 /* Drift offline shell. A new worker waits for open app tabs to close.
    The shell is tied to this build; weather survives shell updates. */
-const SHELL_REVISION = 'b7ef43e2e45c2dd9bda920c414aab28bd7a040c7c03fdb0f5975b9ea1d60bb66';
+const SHELL_REVISION = 'ec9f165e9729077a7d78cb799e5299f6b41789d666147d8caec27d4c054e51d3';
 const BASE = new URL('./', self.location.href);
 const OWNER = 'letter-wind:' + BASE.pathname + ':';
 const CACHE = OWNER + 'shell-' + SHELL_REVISION;
@@ -54,6 +54,11 @@ async function activate(){
   }
   await self.clients.claim();
 }
+// A tapped "letter arrived" note brings the open app forward, or opens it.
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type:'window'}).then(cs=>{const c=cs.find(x=>x.url.startsWith(BASE.href));return c?c.focus():self.clients.openWindow(BASE.href);}));
+});
 self.addEventListener('activate',e=>e.waitUntil(activate()));
 
 async function shell(req){
