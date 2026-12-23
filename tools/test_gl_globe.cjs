@@ -53,9 +53,9 @@ const g=GLG.packLines(ctx.GRID);
 assert(g.count>0);
 for(let i=0;i<g.data.length;i+=3)assert(Math.abs(Math.hypot(g.data[i],g.data[i+1],g.data[i+2])-1)<1e-6,'grid points on unit sphere');
 
-// wantsGL: the ?gl=1 switch, off by default
+// wantsGL: on for everyone, ?gl=0 = the canvas app
 assert.equal(GLG.wantsGL('?gl=1'),true);
-assert.equal(GLG.wantsGL(''),false);
+assert.equal(GLG.wantsGL(''),true);assert.equal(GLG.wantsGL(undefined),true);assert.equal(GLG.wantsGL('?x=1&gl=0'),false);
 assert.equal(GLG.wantsGL('?gl=0'),false);
 assert.equal(GLG.wantsGL('?x=1&gl=1'),true);
 

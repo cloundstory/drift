@@ -32,7 +32,7 @@ function app({search='',webgl2=true,throwOnCreate=false,extra=[]}={}){
     document:{createElement:t=>{elements++;return el(t);},documentElement:{classList:{add:n=>cls.add(n),toggle:(n,on)=>{on?cls.add(n):cls.delete(n);}}}},
     G:{CX:195,CY:388,R:2000,rotX:.2,rotY:1.7},sunVec:()=>sun.v,
     $:s=>nodes.get(s)||null,stage,
-    DriftGLGlobe:{wantsGL:s=>new URLSearchParams(s||'').get('gl')==='1'},
+    DriftGLGlobe:{wantsGL:require('./gl-globe.js').wantsGL},
     DriftChaseModel:Model,DriftSkyTrials:require('./sky-trials.js'),sunAt:()=>({x:0,y:0,z:1}),
     DriftGLChase:{create(cv){created++;assert.equal(cv,nodes.get('#chasecv'),'renders into #chasecv');if(throwOnCreate)throw new Error('no gl');return webgl2?R:{ok:false,dispose(){}};}},
     store:{letters:()=>letters.map(L=>({...L}))},
@@ -59,9 +59,9 @@ function app({search='',webgl2=true,throwOnCreate=false,extra=[]}={}){
     chase:()=>run('VIEW_CHASE')};
 }
 
-// 1. No ?gl=1: no button, no canvas, no renderer, globe draws every frame — at every stage of the journey.
+// 1. ?gl=0: no button, no canvas, no renderer, globe draws every frame — at every stage of the journey.
 {
-  const a=app({search:''});
+  const a=app({search:'?gl=0'});
   a.c.selected='a1';
   for(const h of [0,1,6,8,11,13]){a.at(h);assert.deepEqual(a.step(),['globe']);}
   a.c.PREVIEW={id:'a1',h:3,play:false};assert.deepEqual(a.step(),['globe']);
@@ -69,7 +69,7 @@ function app({search='',webgl2=true,throwOnCreate=false,extra=[]}={}){
   assert.equal(a.created,0,'DriftGLChase.create never called');assert.equal(a.chase(),false);
 }
 // Other query values do not count.
-{const a=app({search:'?gl=0'});a.c.selected='a1';a.at(1);a.step();assert.equal(a.created,0);assert.equal(a.btn(),undefined);}
+{const a=app({search:'?x=1'});a.c.selected='a1';a.at(1);a.step();assert(a.btn()&&!a.btn().hidden,'on without asking');}
 
 // 2. ?gl=1 without WebGL2 (create().ok false, or create throws): the button stays hidden.
 for(const opt of [{webgl2:false},{throwOnCreate:true}]){
@@ -116,8 +116,8 @@ const A=app({search:'?gl=1'});
   assert.deepEqual(A.step(),['globe']);
 }
 
-// 3b. The line over the map turns light where the map behind it is in the night, in both views, and never without ?gl=1.
-{ const a=app({search:'?gl=1'}),plain=app({search:''});a.at(1);a.c.selected='a1';
+// 3b. The line over the map turns light where the map behind it is in the night, in both views, and never with ?gl=0.
+{ const a=app({search:'?gl=1'}),plain=app({search:'?gl=0'});a.at(1);a.c.selected='a1';
   const neg=v=>({x:-v.x,y:-v.y,z:-v.z});
   /* the point of the globe behind the text, worked out the other way: rotate(v) must land on it */
   const y=(388-570-24)/2000,z=Math.sqrt(1-y*y),R=v=>{const x=v.x*Math.cos(1.7)-v.z*Math.sin(1.7),q=v.x*Math.sin(1.7)+v.z*Math.cos(1.7);return {x,y:v.y*Math.cos(.2)-q*Math.sin(.2),z:v.y*Math.sin(.2)+q*Math.cos(.2)};};
@@ -129,7 +129,7 @@ const A=app({search:'?gl=1'});
   a.sun.v=a.run('toXYZ(13.1,100.1)');a.step();assert(a.cls.has('night-ground')&&a.cls.has('dark-sky'),'storm by day: dark sky, light words');
   a.at(8);a.step();assert(a.chase()&&!a.cls.has('night-ground')&&!a.cls.has('dark-sky'),'past the storm: dark words again');
   a.at(1);a.btn().onclick();a.step();assert(!a.chase()&&!a.cls.has('dark-sky'),'the globe keeps its own header');
-  plain.step();assert.equal(plain.cls.size,0,'no class without ?gl=1');
+  plain.step();assert.equal(plain.cls.size,0,'no class with ?gl=0');
 }
 
 // 4. Held by a storm (parked) → #status says so in the app's own hold words; moving again gives the dock back.
@@ -151,7 +151,7 @@ const A=app({search:'?gl=1'});
 
 // 6. The letter arrives → top view; the arrival act then runs exactly as without GL.
 {
-  const B=app({search:''});
+  const B=app({search:'?gl=0'});
   for(const x of [A,B]){x.c.selected='a1';x.c.PREVIEW=null;}
   A.at(8);A.step();A.btn().onclick();assert.equal(A.chase(),true);
   const seq=x=>{const out=[];x.at(12.5);out.push(x.step());x.c.aPHASE='fall';out.push(x.step());out.push(x.step());x.c.aPHASE='off';out.push(x.step());return out;};
@@ -212,7 +212,7 @@ const A=app({search:'?gl=1'});
   a.status.hidden=false;a.step();assert.equal(a.frames.at(-1).safeBottom,440);
   const m=a.reads;a.btn().onclick();a.step();a.top=430;a.btn().onclick();a.step();assert(a.reads>m);assert.equal(a.frames.at(-1).safeBottom,430,'entering the view reads afresh');
 }
-{const a=app({search:''});a.c.selected='a1';a.at(1);a.step();a.step();assert.equal(a.reads,0,'without ?gl=1 nothing is read');}
+{const a=app({search:'?gl=0'});a.c.selected='a1';a.at(1);a.step();a.step();assert.equal(a.reads,0,'without ?gl=1 nothing is read');}
 
 // 9. Markup/CSS: the hidden canvas must really be hidden (an id rule with display would beat [hidden]).
 assert(/#chasecv\[hidden\]\{display:none\}/.test(html));assert(/#btnView\[hidden\]\{display:none\}/.test(html));

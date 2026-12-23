@@ -15,7 +15,8 @@
   for(const l of lines)for(let i=1;i<l.length;i++)for(const v of [l[i-1],l[i]]){data[o++]=v.x;data[o++]=v.y;data[o++]=v.z;}
   return {data,count:n};
  }
- function wantsGL(search){return new URLSearchParams(search||'').get('gl')==='1';}
+ // On for everyone since round 2; ?gl=0 brings back the canvas app. Comments that say "?gl=1" mean "with this on".
+ function wantsGL(search){return new URLSearchParams(search||'').get('gl')!=='0';}
 
  // Pencil pressure, as DriftStudyLines.createPainter computes it.
  function pencilWeight(v){ return v.pencilWeight!=null ? v.pencilWeight : .98+.15*Math.sin(v.x*18+v.y*13+v.z*7)+.06*Math.sin(v.z*31-v.y*19+v.x*11); }
