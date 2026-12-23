@@ -6,9 +6,8 @@
  const caption=$('#caption'),phase=$('#phase'),seek=$('#seek'),play=$('#play');
  let bridge=null,direction='B',scene='paper',speed=18,dark=false,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  let clock=0,pick=0,playing=false,raf=null,last=null,closeup=false,ready=false,frameCost=[],lastEvidence=0;
- let paperDraws=0,textureBuilds=0,lastPhase='',lastShadow=null,composeVisited=false,paperCacheHits=0;
+ let paperDraws=0,textureBuilds=0,lastPhase='',lastShadow=null,composeVisited=false;
  let paperSample=null,releaseTrace=[],releaseSamples=[],lastReleasePaint=null;
- const surfaceCache=new Map();let cachePixels=0;
  const letter={id:'cinematic-study-letter',dir:'out',f:{n:'กอล์ฟ',p:'กรุงเทพ',la:13.7,lo:100.5},t:{n:'ช',p:'เชียงใหม่',la:18.8,lo:99},
    s:Date.now(),th:6,ct:0,lo:-1,lg:Array.from({length:12},()=>[.5,0,18,210,0,0,0,24,0]),
    bd:'ที่นี่ฝนตกทั้งวัน ฉันนั่งดูน้ำไหลลงจากชายคา\nแล้วนึกถึงตอนที่เรายืนรอรถเมล์ด้วยกันเมื่อสามปีก่อน\n\nเธอบอกว่าฝนทำให้เวลาช้าลง\nฉันเพิ่งเข้าใจวันนี้เอง\n\nไม่มีอะไรด่วน แค่อยากให้รู้ว่ายังคิดถึง'};
@@ -20,38 +19,6 @@
  function request(){if(ready&&!document.hidden&&scene!=='compose'&&scene!=='release'&&direction!=='A'&&raf===null&&playing)raf=requestAnimationFrame(tick);}
  function fail(error){stop();playing=false;$('#error').hidden=false;$('#error').textContent='เปิดหน้าศึกษาไม่สำเร็จ · '+error.message;console.error(error);}
  function command(code){return app.contentWindow.eval(code);}
- function material(canvas){
-   if(direction==='A')return;
-   const w=canvas.clientWidth,h=canvas.clientHeight,g=canvas.getContext('2d');if(!w||!h)return;
-   paperDraws++;
-   // Deterministic, normalized coordinates: fibers stay attached to the sheet,
-   // including after a resize. All marks bake once; none are made in a frame.
-   let seed=812931;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-   g.save();
-   const wash=g.createLinearGradient(0,0,w,h*.6);
-   wash.addColorStop(0,'rgba(255,255,255,.20)');wash.addColorStop(.45,'rgba(255,255,255,0)');wash.addColorStop(1,'rgba(94,101,110,.035)');g.fillStyle=wash;g.fillRect(0,0,w,h);
-   for(let i=0;i<6500;i++){
-     const x=rnd()*w,y=rnd()*h,a=.025+rnd()*.065;
-     g.fillStyle=i%3===0?'rgba(255,255,255,'+a+')':'rgba(99,104,112,'+(a*.4)+')';
-     g.fillRect(x,y,.35+rnd()*.75,.3+rnd()*.65);
-   }
-   for(let i=0;i<1250;i++){
-     const x=rnd()*w,y=rnd()*h,len=.8+rnd()*4.5,angle=rnd()*Math.PI;
-     g.strokeStyle=i%3===0?'rgba(255,255,255,.17)':'rgba(99,104,112,.034)';g.lineWidth=.28+rnd()*.35;
-     g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(angle)*len*.5,y+Math.sin(angle)*len*.7,x+Math.cos(angle)*len,y+Math.sin(angle)*len);g.stroke();
-   }
-   // Subtle compressed fibers near the edge, not printed lines over the text.
-   const edge=g.createLinearGradient(0,0,w,0);edge.addColorStop(0,'rgba(97,82,56,.13)');edge.addColorStop(.013,'rgba(97,82,56,0)');edge.addColorStop(.975,'rgba(97,82,56,0)');edge.addColorStop(1,'rgba(88,74,51,.16)');g.fillStyle=edge;g.fillRect(0,0,w,h);
-   const rim=g.createLinearGradient(0,0,0,h);rim.addColorStop(0,'rgba(255,255,244,.46)');rim.addColorStop(.012,'rgba(255,255,244,0)');rim.addColorStop(.984,'rgba(102,84,56,0)');rim.addColorStop(1,'rgba(102,84,56,.15)');g.fillStyle=rim;g.fillRect(0,0,w,h);
-   // Tiny, irregular deckle silhouette. Bake alpha on both sides of the same
-   // paper. A fresh letter has no invented aging / weather / folding scars.
-   g.globalCompositeOperation='destination-in';g.fillStyle='#000';g.beginPath();
-   for(let i=0;i<=80;i++){const x=w*i/80,y=.45+(.5+.5*Math.sin(i*2.31))*.9;i?g.lineTo(x,y):g.moveTo(x,y);}
-   for(let i=0;i<=110;i++)g.lineTo(w-.45-(.5+.5*Math.sin(i*2.43))*.8,h*i/110);
-   for(let i=80;i>=0;i--)g.lineTo(w*i/80,h-.55-(.5+.5*Math.sin(i*1.93))*.8);
-   for(let i=110;i>=0;i--)g.lineTo(.4+(.5+.5*Math.sin(i*2.17))*.8,h*i/110);
-   g.closePath();g.fill();g.restore();
- }
  function weather(){
    letter.lg=Array.from({length:12},()=>[.5,0,speed,210,0,0,0,speed+6,0]);
    // Changes affect the study's recorded wind only; no provider API calls.
@@ -137,7 +104,7 @@
    if(p.world>.001){bridge.world(clock,p.zoom);ctx.clearRect(0,0,W,H);if(p.world<1){ctx.globalAlpha=1-p.world;renderBackground(W,H);ctx.globalAlpha=1;} }
    // The globe is the actual production canvas behind this overlay. No copied
    // globe shader/material and no second running renderer hidden underneath.
-   const bw=Math.min(W*.80,scene==='paper'?470:380,H*(scene==='paper'?.77:.61)/1.42)*(closeup?1.8:1),bh=bw*1.42;
+   const bw=Math.min(W*(scene==='arrival'?.68:.80),scene==='paper'?470:380,H*(scene==='paper'?.77:.61)/1.42)*(closeup?1.8:1),bh=bw*1.42;
    const time=clock;bridge.time(time);
    if(p.op>.001){
      ctx.globalAlpha=p.op;shadow(W,H,p,bw,bh);
@@ -145,7 +112,7 @@
      if(scene!=='paper'&&!reduced)bridge.streaks(ctx,p.wind*.9,{w:speed/45},Math.PI/6,true,p.z,W,H);
      const lod=820/(820+p.z)>.5?[13,16]:[8,10];
      // Read and close-up are static: no perpetual movement of ink under eyes.
-     bridge.warp(ctx,W*.5,H*(closeup?.67:.5),bw,bh,time,flutter,p.ry,p.rx,p.rz,p.z,p.curl,lod[0],lod[1],p.x*W,p.y*H);
+     bridge.warp(ctx,W*.5,H*(closeup?.67:.5),bw,bh,scene==='arrival'?Math.min(time,8*.92):time,flutter,p.ry,p.rx,p.rz,p.z,p.curl,lod[0],lod[1],p.x*W,p.y*H,scene==='arrival');
      if(scene!=='paper'&&!reduced)bridge.streaks(ctx,p.wind*.9,{w:speed/45},Math.PI/6,false,p.z,W,H);
      ctx.globalAlpha=1;
    }
@@ -162,7 +129,7 @@
    const costs=frameCost.slice().sort((a,b)=>a-b);
    const release=bridge.releaseState(),transition=scene==='release'&&direction!=='A'&&!reduced?DriftCinema.releaseTransition(release.flight,direction):null;
    if(scene==='release'&&['fly','off'].includes(release.phase)&&lastReleasePaint){releaseSamples.push({...release,paperOpacity:lastReleasePaint.op,depth:-lastReleasePaint.tz});if(releaseSamples.length>48)releaseSamples.shift();}
-   $('#evidence').textContent=JSON.stringify({direction,scene,clock,pick,speed,dark,reduced,playing,closeup,pose:p,shadow:lastShadow,paperDraws,paperCacheHits,cache:{entries:surfaceCache.size,pixels:cachePixels,limit:6000000},textureBuilds,surface:bridge.surface(),paperBase:[253,253,252],paperSample,candle:scene==='compose'&&dark,release,transition,releaseTrace,releaseSamples,storage:'study-memory',runtime:bridge.runtime(),owner:scene==='compose'||scene==='release'||direction==='A'?'app':'study',viewport:{w:cv.clientWidth,h:cv.clientHeight,dpr:Math.min(devicePixelRatio||1,2)},draw:{samples:costs.length,p95:costs[Math.floor((costs.length-1)*.95)]||0,max:costs.at(-1)||0}});
+   $('#evidence').textContent=JSON.stringify({direction,scene,clock,pick,speed,dark,reduced,playing,closeup,pose:p,shadow:lastShadow,paperDraws,paperCacheHits:bridge.surface().cache?.hits||0,cache:bridge.surface().cache,textureBuilds,surface:bridge.surface(),paperBase:[253,253,252],paperSample,candle:scene==='compose'&&dark,release,transition,releaseTrace,releaseSamples,storage:'study-memory',runtime:bridge.runtime(),owner:scene==='compose'||scene==='release'||direction==='A'?'app':'study',viewport:{w:cv.clientWidth,h:cv.clientHeight,dpr:Math.min(devicePixelRatio||1,2)},draw:{samples:costs.length,p95:costs[Math.floor((costs.length-1)*.95)]||0,max:costs.at(-1)||0}});
  }
  function tick(stamp){
    // Analytic poses use elapsed visible time, not integration steps. A slow
@@ -207,49 +174,28 @@
      bridge=command(`(()=>{const nativeStart=RENDER.start;return {
        owner(study){RENDER.stop();RENDER.start=study?()=>{}:nativeStart;if(!study)RENDER.start();},
        reset(){resetHero();closeSheet(false);previewOff();},build(L){dBuildTex(L);},
-       openDrift,openArrive,launch:dLaunch,openCompose,paintWrite:paintWritePaper,
+       openDrift,openArrive:(L,done)=>window.studyOpenArrival(L,done),launch:dLaunch,openCompose,paintWrite:paintWritePaper,
        releaseState:()=>({phase:dPHASE,progress:dProg,flight:dFly,drag:dDrag,need:dFeel(dSPD).need,globeOpacity:Number(stage.style.opacity),zoom:G.zoom,elapsedMs:Math.max(0,RENDER.now()-dFlyStart)}),
        prepareRelease(factor){if(!dLET)return;const opacity=stage.style.opacity;G.zoom=G.zTarget=G.fitZoom(fitKm(dLET))*factor;G.R=G.R0*G.zoom;renderGlobe(0);stage.style.opacity=opacity;},
-       motion:setMotionPreference,scheme:setSchemePref,runtime:()=>RENDER.snapshot(),surface:()=>({width:dTW,height:dTH,frontWidth:dTEX?.width,backWidth:dTEX_BACK?.width}),
+       motion:setMotionPreference,scheme:setSchemePref,runtime:()=>RENDER.snapshot(),surface:()=>({width:dTW,height:dTH,frontWidth:dTEX?.width,backWidth:dTEX_BACK?.width,cache:PAPER_SURFACES.snapshot()}),
        warp:dWarp,streaks:dStreaks,time(time){T=time;dT=time;},
        prepareWorld(L,arrival){selected=L.id;PREVIEW={id:L.id,h:arrival?L.th:0,play:false};G.target=null;G.rotY=(arrival?99:100.5)*RAD;G.rotX=(arrival?18.8:13.7)*RAD;G.vX=G.vY=0;G.zoom=G.zTarget=1.2;G.R=G.R0*G.zoom;G._key=null;stage.style.opacity='1';sizeStage();},
        world(time,zoom){T=time;dT=time;G.zoom=G.zTarget=zoom;G.R=G.R0*zoom;renderGlobe(0);},
        warm:async L=>{await warmRainMarks(L,0);driftStreams(L,0);}
      };})()`);
      bridge.owner(true);weather();
+     const productionArrivalTick=win.aTick,productionArrivalPaint=win.aPaint,productionArrivalOpen=win.openArrive;
+     const referenceArrivalTick=command('('+DriftArrivalReference.tick+')'),referenceArrivalPaint=command('('+DriftArrivalReference.paint+')'),referenceArrivalOpen=command('('+DriftArrivalReference.open+')');
+     win.aTick=dt=>(direction==='A'?referenceArrivalTick:productionArrivalTick)(dt);
+     win.aPaint=()=>(direction==='A'?referenceArrivalPaint:productionArrivalPaint)();
+     win.studyOpenArrival=(L,done)=>(direction==='A'?referenceArrivalOpen:productionArrivalOpen)(L,done);
      // White is the substrate in both schemes. Candle color is a separate CSS
      // illumination layer on the writing sheet, never baked into its texture.
-     const paperSource=win.drawPaper.toString();
-     const originalPaper=win.drawPaper;
+     const productionPaper=win.drawPaper,productionBuilder=win.dBuildTex;
+     const baselinePaper=command('('+DriftPaperReference.paint+')'),baselineBuilder=command('('+DriftPaperReference.builder+')');
      const sampleSurface=c=>{if(!c.width||!c.height)return;const g=c.getContext('2d');paperSample={width:c.width,height:c.height,rgba:[[.5,.15],[.5,.8]].map(([x,y])=>Array.from(g.getImageData(Math.floor(c.width*x),Math.floor(c.height*y),1,1).data))};};
-     win.drawPaper=(c,traces)=>{
-       if(direction==='A'){originalPaper(c,traces);sampleSurface(c);return;}
-       const dp=Math.min(win.devicePixelRatio||1,2),w=c.clientWidth,h=c.clientHeight;
-       if(!w||!h)return;
-       const key=JSON.stringify([w,h,dp,dark,traces]),cached=surfaceCache.get(key);
-       if(cached){
-         paperCacheHits++;surfaceCache.delete(key);surfaceCache.set(key,cached);
-         c.width=cached.width;c.height=cached.height;const g=c.getContext('2d');g.drawImage(cached,0,0);g.setTransform(dp,0,0,dp,0,0);sampleSurface(c);return;
-       }
-       originalPaper(c,traces);material(c);sampleSurface(c);
-       if(c.width*c.height>6000000)return;
-       const copy=d.createElement('canvas');copy.width=c.width;copy.height=c.height;copy.getContext('2d').drawImage(c,0,0);
-       const pixels=copy.width*copy.height;
-       if(pixels<=6000000){
-         while(surfaceCache.size&&(surfaceCache.size>=3||cachePixels+pixels>6000000)){
-           const oldest=surfaceCache.keys().next().value,old=surfaceCache.get(oldest);cachePixels-=old.width*old.height;surfaceCache.delete(oldest);
-         }
-         surfaceCache.set(key,copy);cachePixels+=pixels;
-       }
-     };
-     // Keep A byte-for-byte renderer behavior. B/C share its exact text layout
-     // at 2x pixel density; UVs and dimensions scale together in the real mesh.
-     const nativeBuilder=win.dBuildTex,source=nativeBuilder.toString(),split=source.indexOf('  const F=');
-     if(split<0)throw new Error('รูปแบบ renderer กระดาษเปลี่ยน ต้องตรวจตัวเชื่อมหน้าศึกษา');
-     const denseSource=source.slice(0,split).replace('dTW=380','dTW=760')+
-       '  const paperW=dTW/2,paperH=dTH/2;g.scale(2,2);\n'+source.slice(split).replace(/\bdTW\b/g,'paperW').replace(/\bdTH\b/g,'paperH')
-       .replace('if(line&&lines.length<MAXL) lines.push(line);','if(lines.length<MAXL) lines.push(line);');
-     const denseBuilder=command('('+denseSource+')');win.dBuildTex=L=>direction==='A'?nativeBuilder(L):denseBuilder(L);
+     win.drawPaper=(c,traces)=>{(direction==='A'?baselinePaper:productionPaper)(c,traces);paperDraws++;sampleSurface(c);};
+     win.dBuildTex=L=>(direction==='A'?baselineBuilder:productionBuilder)(L);
      // Keep the actual gesture, wind resistance, threshold and held pose.
      // Only the departure timing, camera follow and dissolve are extended.
      const productionPaint=win.dPaint,productionTick=win.dTick;

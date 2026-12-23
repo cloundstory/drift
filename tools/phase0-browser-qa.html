@@ -16,14 +16,15 @@
 <script>
 const app=document.querySelector('#app');
 const previewOnly=new URLSearchParams(location.search).has('preview');
+const arrivalPreview=new URLSearchParams(location.search).has('arrival');
 if(previewOnly){
   document.documentElement.classList.add('preview');
   const style=document.createElement('style');style.textContent='.preview header button{display:none}.preview header [data-case="existing"],.preview #qaNight,.preview #qaDay{display:block}.preview #runtimeStatus,.preview #result{display:none}.preview header{background:#eeece7}.preview header button{font:13px system-ui;border:1px solid #b7b2a8;border-radius:18px;background:transparent;padding:6px 12px}';document.head.append(style);
   document.querySelector('[data-case="existing"]').textContent='เริ่มใหม่';
   document.querySelector('#qaNight').textContent='กลางคืน';document.querySelector('#qaDay').textContent='กลางวัน';
-  document.title='Drift · ตัวอย่างฉากปล่อยในแอพจริง';
+  document.title=arrivalPreview?'Drift · ตัวอย่างฉากรับในแอพจริง':'Drift · ตัวอย่างฉากปล่อยในแอพจริง';
 }
-let qaReduced=false, weatherRequests=[], stageTimings={},releaseSamples=[],lastPaint=null;
+let qaReduced=new URLSearchParams(location.search).has('reduced'), weatherRequests=[], stageTimings={},releaseSamples=[],arrivalSamples=[],lastPaint=null;
 const diagnostics=document.createElement('p'); diagnostics.id='runtimeStatus';
 app.before(diagnostics);
 const normalSet=DriftStudy.local.setItem;
@@ -32,7 +33,7 @@ const fixturePort={i:'QAREADER00000001',n:'QA Reader',a:18.8,o:99,p:'Chiang Mai'
 function record(kind){return {id:'qa-'+kind,f:{n:'QA Sender',p:'Bangkok',la:13.7,lo:100.5},
   t:{n:'QA Reader',p:'Chiang Mai',la:18.8,lo:99},s:Date.now()-(kind==='waiting'?0:8*3600000),
   th:6,ct:0,lg:[[6,0,12,180,0,0,0,18,0]],lo:kind==='lost'?0:-1,
-  bd:'This is a synthetic QA letter. No private data.',dir:'in'};}
+  bd:arrivalPreview&&kind==='arrived'?'วันนี้ลมพัดเบา ๆ ผ่านหน้าต่าง\n\nฉันเลยเขียนจดหมายฉบับนี้ถึงเธอ หวังว่ากระดาษแผ่นเล็ก ๆ จะพาเรื่องราวของวันนี้ไปถึงมือเธออย่างอ่อนโยน\n\nไว้เจอกัน เมื่อสายลมพาเราไปในทางเดียวกัน':'This is a synthetic QA letter. No private data.',dir:'in'};}
 function payload(value){return 'r'+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function show(kind){
   weatherRequests=[];
@@ -54,7 +55,7 @@ function show(kind){
 app.addEventListener('load',()=>{
   const w=app.contentWindow, realFetch=w.fetch.bind(w);
   stageTimings={};
-  releaseSamples=[];lastPaint=null;
+  releaseSamples=[];arrivalSamples=[];lastPaint=null;
   // Fixture-only profiling: measure cache builders and drawing without changing
   // their inputs, return values, render ownership or the production app.
   for(const name of ['rainMarks','driftStreams','dPaint','renderGlobeWorld','renderGlobeWeather','renderGlobeRoutes']){
@@ -85,6 +86,11 @@ app.addEventListener('load',()=>{
   };
   w.eval('setMotionPreference('+qaReduced+')');
   const paint=w.dPaint;w.dPaint=function(...args){lastPaint={tx:args[0],ty:args[1],depth:-args[2],opacity:args[8]};return paint.apply(this,args);};
+  if(arrivalPreview){
+    w.eval("openRead(store.letters().find(L=>L.id==='qa-arrived'))");
+    // Optional QA-only checkpoint; never changes the letter's journey clock.
+    if(new URLSearchParams(location.search).has('resting'))w.eval('aStart=RENDER.now()-DriftArrival.duration*1000;dT=DriftArrival.duration*.92');
+  }
 });
 document.querySelector('#qaNight').onclick=()=>app.contentWindow.eval("setSchemePref('dark')");
 document.querySelector('#qaDay').onclick=()=>app.contentWindow.eval("setSchemePref('light')");
@@ -101,12 +107,17 @@ document.querySelector('#showScene').onclick=()=>{
   const w=app.contentWindow; delete w.document.hidden;
   w.dispatchEvent(new w.Event('visibilitychange')); fixtureMotion(qaReduced);
 };
-function snapshot(){return app.contentWindow.eval(`JSON.stringify({clock:RENDER.snapshot(),quality:QUALITY.snapshot(),world:PENCIL_WORLD?.snapshot(),reduced:REDUCED,release:dPHASE,arrival:aPHASE,lost:xPHASE,sheet:sheetOpen,transaction:releaseSession?.tx.snapshot()||null,letters:store.letters().length,draft:!!readPreparedDraft(),flight:dFly,progress:dProg,zoom:G.zoom,targetZoom:G.zTarget,worldOpacity:Number(stage.style.opacity),hintOpacity:Number(getComputedStyle($('#driftHint')).opacity),uiOpacity:Number(getComputedStyle($('#status')).opacity),background:document.body.style.background,actionsVisible:!$('#releaseActions').hidden,scheme:schemeNow,paper:(()=>{const c=$('#cPaper');return c.width&&c.height?{width:c.width,height:c.height,rgba:[[.5,.15],[.5,.8]].map(([x,y])=>Array.from(c.getContext('2d').getImageData(Math.floor(c.width*x),Math.floor(c.height*y),1,1).data)),ink:getComputedStyle($('#cBody')).color,candle:getComputedStyle($('#cSheet'),'::before').backgroundImage}:null;})()})`);}
+function snapshot(){return app.contentWindow.eval(`JSON.stringify({clock:RENDER.snapshot(),quality:QUALITY.snapshot(),world:PENCIL_WORLD?.snapshot(),reduced:REDUCED,release:dPHASE,arrival:aPHASE,lost:xPHASE,sheet:sheetOpen,transaction:releaseSession?.tx.snapshot()||null,letters:store.letters().length,draft:!!readPreparedDraft(),flight:dFly,progress:dProg,zoom:G.zoom,targetZoom:G.zTarget,worldOpacity:Number(stage.style.opacity),hintOpacity:Number(getComputedStyle($('#driftHint')).opacity),uiOpacity:Number(getComputedStyle($('#status')).opacity),background:document.body.style.background,actionsVisible:!$('#releaseActions').hidden,scheme:schemeNow,surfaceCache:typeof PAPER_SURFACES==='undefined'?null:PAPER_SURFACES.snapshot(),print:{width:dTW,height:dTH,frontWidth:dTEX?.width,backWidth:dTEX_BACK?.width},writing:{width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,clientHeight:$('#cBody').clientHeight,scrollHeight:$('#cBody').scrollHeight,stageScrollHeight:$('#cStage').scrollHeight,stageClientHeight:$('#cStage').clientHeight,transform:getComputedStyle($('#cSheet')).transform,focused:document.activeElement?.id},paper:(()=>{const c=$('#cPaper');return c.width&&c.height?{width:c.width,height:c.height,rgba:[[.5,.15],[.5,.8]].map(([x,y])=>Array.from(c.getContext('2d').getImageData(Math.floor(c.width*x),Math.floor(c.height*y),1,1).data)),ink:getComputedStyle($('#cBody')).color,candle:getComputedStyle($('#cSheet'),'::before').backgroundImage}:null;})()})`);}
 setInterval(()=>{try{
   const state=JSON.parse(snapshot());
   if(state.release==='fly')releaseSamples.push({...state,paint:lastPaint});
   if(releaseSamples.length>32)releaseSamples.shift();
-  diagnostics.textContent=JSON.stringify(state);diagnostics.dataset.evidence=JSON.stringify({state,releaseSamples});
+  const receiving=app.contentWindow.eval('JSON.stringify({pose:aFrame,pk:!!store.letters().find(L=>L.id==="qa-arrived")?.pk,read:!!store.letters().find(L=>L.id==="qa-arrived")?.read,pickEnabled:!document.querySelector("#arrivalPick").disabled,focused:document.activeElement?.id,overflow:document.documentElement.scrollWidth>innerWidth})');
+  const arrival=JSON.parse(receiving);
+  if(state.arrival!=='off'&&(state.arrival!=='wait'||arrivalSamples.at(-1)?.phase!=='wait'))arrivalSamples.push({phase:state.arrival,worldOpacity:state.worldOpacity,...arrival});
+  if(arrivalSamples.length>60)arrivalSamples.shift();
+  diagnostics.dataset.arrival=state.arrival;diagnostics.dataset.sheet=state.sheet||'';
+  diagnostics.textContent=JSON.stringify(state);diagnostics.dataset.evidence=JSON.stringify({state,releaseSamples,arrival,arrivalSamples});
 }catch(e){diagnostics.textContent='Loading: '+e.message;}},200);
 document.querySelector('#measure').onclick=()=>{
   stageTimings={};

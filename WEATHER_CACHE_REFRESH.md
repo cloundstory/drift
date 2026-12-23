@@ -1,5 +1,7 @@
 # แคชอากาศ — ตรวจและแก้ 7 ต.ค. 2026
 
+อัปเดตหลัง deploy: workflow/validator/retry guards ส่งขึ้น `main` ใน commit `3ef85c1` แล้ว โดย fast-forward แคชล่าสุดจาก `9b5c676` ก่อนส่ง ไม่เรียก Open-Meteo เพิ่มในงานนี้ แคชที่ใช้ตอน deploy มี issued `2026-10-07T05:51` UTC และ forecastEnd `2026-10-10T00:00` UTC, 1,480 จุด, `th.bin` 99,020 bytes ผ่าน validator และ decoder integration ข้อมูลการ sync ก่อนหน้านี้ด้านล่างเป็นประวัติ ไม่ใช่ bundle ล่าสุด
+
 ## สิ่งที่พบ
 
 ไฟล์ใน checkout ค้างที่ 6 ก.ย. แต่ระบบบน GitHub ยังทำงาน: [scheduled run](https://github.com/cloundstory/drift/actions/runs/37510202375) สำเร็จและสร้าง commit `317bc2feb63fa0e8fad6ea05318c3ee14ca02b0f` เมื่อ 7 ต.ค. 01:19 น. เวลาไทย GitHub Pages API รายงาน `built` ที่ commit เดียวกัน เวลา 01:20 น. ไม่ได้ dispatch งานหรือเปลี่ยนการตั้งค่า GitHub ในรอบนี้
@@ -16,7 +18,7 @@
 - Normal batches และ **retry หลัง timeout/HTTP errors** เว้นอย่างน้อย 61 วินาที เพราะคำขอล้มไม่ได้แปลว่า provider ไม่คิดโควตา ไม่ sleep หลัง attempt สุดท้าย
 - workflow ตรวจ bundle อีกครั้งก่อน commit; `.gitignore` กันไฟล์ staging ที่ค้างจากการหยุด process กลางทาง
 
-การปรับ worker/workflow เหล่านี้อยู่ในเครื่อง **ยังไม่ได้ push/deploy** ระบบที่กำลังรันบน GitHub ยังเป็นรุ่นเดิม แม้แคชล่าสุดจะใช้ได้ แผนโควตาปกติยังเป็น 1,480 weighted calls/รอบ หรือ 5,920/วันเมื่อรัน 4 รอบ; retry/คำขออื่นจาก IP เดียวกันต้องเผื่องบเพิ่ม ดู `WEATHER_API_BUDGET.md`
+การปรับ worker/workflow เหล่านี้ deploy แล้ว แผนโควตาปกติยังเป็น 1,480 weighted calls/รอบ หรือ 5,920/วันเมื่อรัน 4 รอบ; retry/คำขออื่นจาก IP เดียวกันต้องเผื่องบเพิ่ม ดู `WEATHER_API_BUDGET.md`
 
 ## หลักฐาน
 

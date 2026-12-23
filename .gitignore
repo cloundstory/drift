@@ -40,3 +40,23 @@ snow-check.png
 stars-in-app.png
 stars-cloud.png
 snow-brush.png
+
+# รายงานที่ test สร้างใหม่ทุกครั้งที่รัน (test_phase0 / test_render_runtime) — ไม่ใช่ต้นฉบับ
+PHASE0_REGRESSION_RESULTS.json
+PHASE1_RENDER_TEST_RESULTS.json
+
+# ไฟล์ที่เลิกใช้แล้วแต่ยังเก็บไว้ในเครื่อง — ไม่ขึ้น repo / ไม่ถูก Pages เสิร์ฟ
+_archive/
+
+# ผลตรวจในเบราว์เซอร์และหลักฐานที่สร้างใหม่ได้ — ภาพจับจอ / รายงาน QA
+tools/*.png
+tools/*.gif
+*_QA.json
+*_EVIDENCE.json
+
+# ข้อมูลดิบของแล็บสภาพอากาศไทย (~100 MB) — ดึงใหม่ได้จากสคริปต์ในโฟลเดอร์เดียวกัน
+tools/thailand-lab/**/*.bin
+tools/thailand-lab/**/*.json
+tools/thailand-lab/**/*.jpg
+tools/thailand-lab/**/*.log
+tools/thailand-lab/app-baseline.html

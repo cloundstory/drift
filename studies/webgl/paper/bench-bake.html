@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>bench: baked shape + live light</title>
+<style>body{margin:0;background:#e9e6df;color:#333;font:12px/1.4 ui-monospace,monospace}h3{margin:10px 8px 4px;font-size:12px}
+.row{display:flex;gap:6px;padding:0 8px;flex-wrap:wrap}.row figure{margin:0}.row canvas{display:block;image-rendering:pixelated;border:1px solid #bbb}figcaption{font-size:11px}
+#t{margin:8px;white-space:pre}</style>
+<div id="t">กำลังวัด…</div><div id="out"></div>
+<script>
+/* Before/after for clouds-bake.html: the cloud shader from index.html split in two the same way the experiment does.
+   live = original shader · baked = shape drawn once into 2 textures, light computed live from them.
+   "same size" = baked at this size · "grown 1.35x" = baked smaller and drawn 1.35x bigger (worst case before a re-bake).
+   Timing: one cloud filling the screen, live shader vs light-only pass (ms per draw, median). */
+const out=document.getElementById('out'),T=document.getElementById('t');
+const DPR=Math.min(2,devicePixelRatio||1);
+async function run(){
+  const h=await (await fetch('index.html',{cache:'no-store'})).text(),m=h.match(/const CLD=prog\(`([\s\S]*?)`,\s*`([\s\S]*?)`\);/);
+  const VS=m[1],FS=m[2],iM=FS.indexOf('void main(){'),iF=FS.indexOf('float fp=f*vR;if(fp>2.5)discard;'),HEAD=FS.slice(0,iM);
+  const FSK=HEAD.replace('out vec4 o;','layout(location=0) out vec4 o;layout(location=1) out vec4 o1;')+FS.slice(iM,iF)+
+    'vec2 lo=(u-lc)/lr;o=vec4(clamp((f*vR+16.)/20.,0.,1.),clamp((4.-dm*vR)/24.,0.,1.),inner,1.);o1=vec4(clamp(lo*.25+.5,0.,1.),0.,1.);}';
+  const FSL=HEAD.replace('out vec4 o;','out vec4 o;uniform sampler2D uG0,uG1;uniform float uR0;')+
+    'void main(){int gv=int(vT.w+.5);float ax=vT.y,ay=vT.z;vec2 u=vec2(vU.x,-vU.y);'+
+    'vec2 t=vU/vec2(ax*1.18+.2,ay*1.3+.2)*.5+.5;t.y=1.-t.y;vec4 g0=texture(uG0,t),g1=texture(uG1,t);'+
+    'float yb=-ay*.42,f=(g0.x*20.-16.)/uR0,dm=(4.-g0.y*24.)/uR0,inner=g0.z;vec2 LO=(g1.xy-.5)*4.;'+
+    FS.slice(iF).replace('vec2 lo=(u-lc)/lr,L=uLD;','vec2 lo=LO,L=uLD;');
+  const CW=180,CH=150,cv=document.createElement('canvas');cv.width=Math.round(CW*DPR);cv.height=Math.round(CH*DPR);
+  const gl=cv.getContext('webgl2',{premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:false});
+  const comp=(vs,fs)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh);}gl.linkProgram(p);return p;};
+  const PL=comp(VS,FS),PK=comp(VS,FSK),PT=comp(VS,FSL);
+  const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const vao=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(vao);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);[[1,3,0],[2,4,12],[3,4,28]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,44,o);gl.vertexAttribDivisor(l,1);});
+  let LD=[-.4,.9];
+  const setU=(p,res,r0)=>{gl.useProgram(p);const L=n=>gl.getUniformLocation(p,n),f1=(n,v)=>gl.uniform1f(L(n),v),f2=(n,a,c)=>gl.uniform2f(L(n),a,c),f3=(n,v)=>gl.uniform3fv(L(n),v);
+    f2('uRes',res[0],res[1]);f1('uScr',1);f2('uLetPx',-9999,-9999);f1('uLetD',1e9);f1('uDpr',DPR);f1('uDark',0);f1('uBase',1);
+    f3('uInk',[.33,.35,.41]);f3('uFill',[.978,.972,.95]);f3('uFillDk',[.7,.715,.75]);f2('uLD',LD[0],LD[1]);f1('uGold',.4);f1('uBackL',.1);f3('uGoldC',[1,.8,.5]);
+    f3('uSunT',[1.04,.98,.9]);f3('uShT',[.8,.85,.98]);f1('uTK',.45);f3('uInkSh',[.33,.32,.5]);f3('uUnder',[1,.8,.7]);f1('uUnderK',.3);f1('uFlS',0);f3('uFlC',[.93,.91,1]);
+    gl.uniform1i(L('uG0'),0);gl.uniform1i(L('uG1'),1);if(r0)f1('uR0',r0);};
+  const inst=(a,cnt=1)=>{gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cnt);};
+  const bg=(w,h)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w||cv.width,h||cv.height);gl.clearColor(.78,.82,.88,1);gl.clear(gl.COLOR_BUFFER_BIT);};
+  const t0=gl.createTexture(),t1=gl.createTexture(),fb=gl.createFramebuffer();
+  const bake=(r0,ty,ax,ay,gv,seed,shade)=>{const bw=2*(ax*1.18+.2)*r0,bh=2*(ay*1.3+.2)*r0,tw=Math.ceil(bw*DPR),th=Math.ceil(bh*DPR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    for(const [tx,ap,u] of [[t0,gl.COLOR_ATTACHMENT0,0],[t1,gl.COLOR_ATTACHMENT1,1]]){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,ap,gl.TEXTURE_2D,tx,0);}
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.disable(gl.BLEND);
+    gl.viewport(0,0,tw,th);gl.clearColor(1,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);setU(PK,[bw,bh]);inst([bw/2,bh/2,0,r0,seed,1,shade,ty,ax,ay,gv]);gl.enable(gl.BLEND);};
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const CLOUDS={cumulus:[0,1.4,.8,0,12.7,.35],flat:[1,2.2,.5,0,3.3,.3],tower:[4,1,1.3,1,33.9,.5],anvil:[4,1.1,1.2,2,21.1,.6]};
+  const pick=(ax,ay)=>Math.min(CW/(2*(ax*1.18+.2)),CH/(2*(ay*1.3+.2)))*.92;
+  const snap=()=>{const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(cv,0,0);c.style.width=(CW*2)+'px';c.style.height=(CH*2)+'px';return c;};
+  const read=()=>{const d=new Uint8Array(cv.width*cv.height*4);gl.readPixels(0,0,cv.width,cv.height,gl.RGBA,gl.UNSIGNED_BYTE,d);return d;};
+  const diff=(L,C)=>{let s=0,big=0;for(let i=0;i<L.length;i+=4){let d=0;for(let j=0;j<3;j++)d=Math.max(d,Math.abs(L[i+j]-C[i+j]));s+=d;if(d>16)big++;}return +(100*big/(L.length/4)).toFixed(2);};
+  const res={};
+  for(const [name,[ty,ax,ay,gv,seed,shade]] of Object.entries(CLOUDS)){
+    const rp=pick(ax,ay),x=CW/2+.37,y=CH/2+.61,row=document.createElement('div');row.className='row';
+    const hd=document.createElement('h3');hd.textContent=name+' (ซูม 2 เท่า)';out.append(hd,row);
+    const fig=(label,c)=>{const f=document.createElement('figure');const cap=document.createElement('figcaption');cap.textContent=label;f.append(c,cap);row.append(f);};
+    for(const ld of [[-.4,.9],[.8,.3]]){LD=ld;const tag=ld[0]<0?'แสงซ้ายบน':'แสงขวา';
+      bg();setU(PL,[CW,CH]);inst([x,y,0,rp,seed,1,shade,ty,ax,ay,gv]);const L=read();fig('ก่อน · '+tag,snap());
+      for(const [lab,k] of [['หลัง ขนาดเดียวกัน',1],['หลัง ขยาย 1.35 เท่า',1/1.35]]){
+        if(k!==1&&ld[0]>0)continue;
+        bake(rp*k,ty,ax,ay,gv,seed,shade);bg();setU(PT,[CW,CH],Math.max(rp*k,1));inst([x,y,0,rp,seed,1,shade,ty,ax,ay,gv]);
+        const p=diff(L,read());res[name+' '+tag+' '+lab]=p;fig(`${lab} · ${tag} · ต่าง >16: ${p}%`,snap());}}
+  }
+  /* timing: one cloud filling a phone-sized screen */
+  const TW=Math.round(390*DPR),TH=Math.round(844*DPR);cv.width=TW;cv.height=TH;
+  const sync=()=>{const d=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,d);};
+  const tm={};
+  for(const [name,[ty,ax,ay,gv,seed,shade]] of Object.entries(CLOUDS)){const rp=Math.max(390/(2*(ax*1.18+.2)),844/(2*(ay*1.3+.2)))*1.05,a=[195,422,0,rp,seed,1,shade,ty,ax,ay,gv];
+    bake(rp,ty,ax,ay,gv,seed,shade);
+    const time=(p,r0)=>{const v=[];for(let rep=0;rep<7;rep++){bg(TW,TH);setU(p,[390,844],r0);sync();const s=performance.now();for(let i=0;i<20;i++)inst(a);sync();v.push((performance.now()-s)/20);}v.sort((x,y)=>x-y);return +v[3].toFixed(2);};
+    tm[name]={live:time(PL),light:time(PT,rp)};}
+  window.__res=res;window.__tm=tm;
+  T.textContent='เวลาต่อเมฆ 1 ก้อนเต็มจอ (ms) · dpr '+DPR+'\n'+Object.entries(tm).map(([k,v])=>`${k.padEnd(8)} ก่อน ${v.live}  หลัง ${v.light}`).join('\n');
+  const d=document.createElement('div');d.id='done';out.append(d);}
+run().catch(e=>{T.textContent='ERR '+e.message;});
+</script>

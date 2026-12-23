@@ -23,6 +23,24 @@ function between(start, end) {
   assert(a >= 0 && b > a, `Source boundary missing: ${start}`);
   return html.slice(a, b);
 }
+// ดึงบล็อกโค้ดจาก index.html ตาม marker /* BEGIN NAME */ … /* END NAME */
+// (convention เดียวกับ PENCIL_WORLD/PAPER_MATERIAL ที่ embed-pencil-world.cjs ใช้)
+// ต่างจาก between(): ผูกกับ marker ที่ตั้งใจวาง ไม่ใช่ถ้อยคำในโค้ดที่ย้ายได้
+// และพังเสียงดังทันทีถ้า marker หาย ซ้ำ สลับที่ หรือครอบที่ว่าง
+function region(...names) {
+  assert(names.length, 'region() ต้องระบุชื่อ region อย่างน้อยหนึ่งชื่อ');
+  return names.map(name => {
+    const open = `/* BEGIN ${name} */`, close = `/* END ${name} */`;
+    const opens = html.split(open).length - 1, closes = html.split(close).length - 1;
+    assert.equal(opens, 1, `index.html: ต้องมี ${open} ครั้งเดียว แต่เจอ ${opens} ครั้ง`);
+    assert.equal(closes, 1, `index.html: ต้องมี ${close} ครั้งเดียว แต่เจอ ${closes} ครั้ง`);
+    const a = html.indexOf(open) + open.length, b = html.indexOf(close);
+    assert(b > a, `index.html: ${close} อยู่ก่อน ${open}`);
+    const body = html.slice(a, b);
+    assert(body.trim(), `index.html: region ${name} ไม่มีโค้ดอยู่ข้างใน`);
+    return body;
+  }).join('\n');
+}
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 for (const [i, match] of scripts.entries()) new vm.Script(match[1], {filename: `index-script-${i}.js`});
 new vm.Script(sw, {filename: 'sw.js'});
@@ -194,5 +212,5 @@ async function run() {
   }
   console.log(json);
 }
-module.exports={sandbox,memory,downloads,between,run,root,html};
+module.exports={sandbox,memory,downloads,between,region,run,root,html};
 if(require.main===module) run().catch(err => { console.error(err); process.exitCode = 1; });

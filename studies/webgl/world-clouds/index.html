@@ -1,0 +1,60 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>drift · ลองฉาก</title>
+<style>
+html,body{margin:0;height:100%;background:#2b2f38;overflow:hidden;font:15px/1.3 system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}iframe{flex:1;border:0;width:100%;min-height:0}
+#bar{display:grid;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#2b2f38}
+.r{display:flex;gap:6px}button{flex:1;min-height:44px;border:1px solid #59606e;border-radius:9px;background:#383d48;color:#eceae4;font:inherit;padding:0 4px}
+button[aria-pressed=true]{background:#e9e4d8;color:#2b2f38}button:focus-visible{outline:2px solid #e8b96a;outline-offset:1px}
+</style>
+<body><iframe id="f" title="แอป drift"></iframe>
+<div id="bar"><div class="r" id="scene"></div><div class="r" id="wx"></div><div class="r" id="light"></div><div class="r" id="look"></div></div>
+<script>
+/* หน้าลองฉากบนมือถือ: แอปจริง (?gl=1) กับจดหมายสมมติใน memory · ไม่อ่านและไม่เขียนจดหมายในเครื่อง */
+const F=document.getElementById('f'),S={scene:'whole',wx:'front',light:'day',look:'blend'};
+const SCENE={whole:'ทั้งโลก',globe:'ลูกโลก',near:'โลกใกล้'},WX={fair:'แดด',rain:'ฝน',snow:'หิมะ',storm:'พายุ',front:'ยุโรป'},LIGHT={day:'กลางวัน',dusk:'เย็น',night:'กลางคืน',dark:'ธีมมืด'};
+/* วันที่ดึงไม่มีหิมะ/ฟ้าคะนองบนเส้นทางพวกนี้ จึงใส่รหัสอากาศเอง ลมกับฝนยังเป็นของจริง */
+const FORCE={snow:[73,73,3,75,73,71,3,73,75,73,71,73],storm:[63,95,95,65,3,95,63,65,95,63,95,63]};
+let REAL={};fetch('../real-weather.json').then(r=>r.json()).then(j=>{REAL=j;});
+const HM={day:'11:30',dusk:'17:45',night:'22:00',dark:'11:30'};
+function letter(w){
+  /* อากาศจริงจากพยากรณ์ 23 ธ.ค. 2026 (Open-Meteo ผ่าน simulate ของแอป) · ฉากปล่อย/รับใช้จดหมายสมมติเดิม */
+  const real=REAL[S.wx];if((S.scene==='globe'||S.scene==='whole'||S.wx==='front')&&real)return {id:'real-'+S.wx,dir:'out',s:w.Date.now()-real.th*.45*3600000,ct:0,lo:-1,bd:'',...real,lg:real.lg.map((l,i)=>{const c=FORCE[S.wx];return c?[...l.slice(0,8),c[i%c.length]]:l;})};
+  const B='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',W=w.eval('WF'),NG=W.NG,RG=W.RG;
+  let wf=W.VER;for(let t=0;t<W.NT;t++)for(let i=0;i<NG;i++)for(let j=0;j<NG;j++)wf+=B[8+Math.round(3*Math.sin(i*.7+j*.4+t))]+B[(38+Math.round(4*Math.sin(j*.6+i*.3)))%64];
+  const mm={fair:[0,0],rain:[5,14],snow:[2,5],storm:[7,24]}[S.wx];
+  for(let t=0;t<W.RT;t++)for(let i=0;i<RG;i++)for(let j=0;j<RG;j++){const h=Math.sin(i*2.1+j*1.3+t*.5)*Math.cos(j*1.7-i*.6);wf+=B[S.wx==='fair'?0:h>.55?mm[1]:h>.1?mm[0]:0];}
+  const c={fair:[1,2,2,3,1,0,2,3,2,1,2,3],rain:[2,61,63,63,65,63,61,80,63,2,61,3],snow:[73,73,3,75,75,75,73,73,75,73,71,73],storm:[63,95,95,65,95,95,95,65,95,63,95,63]}[S.wx];
+  const cold=S.wx==='snow',from=cold?{la:43.06,lo:141.35,n:'ซัปโปโร',p:'ฮอกไกโด'}:{la:13.69,lo:101.07,n:'ฉะเชิงเทรา',p:'ฉะเชิงเทรา'},to=cold?{la:39.70,lo:141.15,n:'โมริโอกะ',p:'อิวาเตะ'}:{la:18.79,lo:98.98,n:'เชียงใหม่',p:'เชียงใหม่'};
+  return {id:'try-'+S.scene+S.wx,dir:S.scene==='arrive'?'in':'out',s:w.Date.now()-{release:0,arrive:12.2,whole:5,globe:5,near:5,chase:5}[S.scene]*3600000,th:12,lo:-1,ct:0,wf,lg:c.map(x=>[3,0,S.wx==='storm'?46:18,235,x>60&&x<95?4:x>=95?9:0,0,0,cold?-3:27,x]),f:from,t:to,bd:'วันนี้ลมพัดมาทางหน้าต่าง\nเลยนึกถึงเธอ'};}
+function ready(w){try{return w&&w.eval("typeof openArrive==='function'&&typeof GLOBE_WX==='object'");}catch(e){return false;}}
+/* เมฆทั้งโลก: ตัววาดลูกโลกจริง + patch.js ในโฟลเดอร์นี้ · เปลี่ยนใน iframe เท่านั้น · แบบ "กลืน" เข้าแอปแล้ว หน้านี้จึงใช้ตัววาดก่อนเข้าแอป (gl-globe-81cbc37.js)
+   เปิดด้วย ?app = ดูเมฆตัวจริงของแอป (wind/clouds.json) ในฉากเดียวกัน
+   veil.bin = เมฆจริงจาก NOAA GFS รอบ 22 ธ.ค. 2026 18:00 UTC พยากรณ์ +6 ชม. */
+const LOOK={off:'เดิม',thin:'บาง',full:'ชัด',blend:'กลืน'},VK={off:0,thin:.7,full:1.1,blend:1};let SRC,PX;
+const ready2=Promise.all([fetch('gl-globe-81cbc37.js?'+Date.now()).then(r=>r.text()),fetch('patch.js?'+Date.now()).then(r=>r.text()),fetch('veil.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())]).then(([a,p,b])=>{(0,eval)(p);SRC=DriftVeilStudy.patch(a);b=new Uint8Array(b);PX=new Uint8Array(360*181);for(let i=0;i<PX.length;i++)PX[i]=(i&1?b[i>>1]&15:b[i>>1]>>4)*17;});
+const APP=/[?&]app\b/.test(location.search);
+function veil(w){
+  if(APP)return;
+  w.worldClouds=()=>null;
+  if(!w.DriftGLGlobeW){w.DriftVeilStudy=DriftVeilStudy;w.eval(SRC);w.eval(`{const A=DriftGLGlobe,W=DriftGLGlobeW,dc=A.drawCached;A.drawCached=(slot,key,f,...rest)=>{
+    if(!slot.w){slot.w=1;const c=A.create;A.create=W.create;try{slot.r=slot.make();slot.key=null;}finally{A.create=c;}}
+    const F=GLOBE_WX.on&&GLOBE_WX.f&&GLOBE_WX.f.field;__veil.keep=F&&F.mid&&!F.empty?F:null;return dc.call(A,slot,key+__veil.k+__veil.heaps+(__veil.keep?'k':''),f,...rest);};}`);}
+  w.__veil=Object.assign(w.__veil||{},{k:VK[S.look],heaps:S.look==='blend',px:PX});
+}
+function go(){if(!PX){ready2.then(go);return;}
+  const w=F.contentWindow;if(!ready(w)){clearTimeout(go.t);go.t=setTimeout(go,150);return;}
+  if(!w.__now){w.__now=w.Date.now.bind(w.Date);w.eval("store.put=()=>{};");}
+  const T=Date.parse('2026-12-21T'+HM[S.light]+':00'+(S.wx==='snow'?'+09:00':S.wx==='front'?'+01:00':'+07:00')),t0=w.__now();w.Date.now=()=>T+(w.__now()-t0);
+  w.__veil=w.__veil||{};veil(w);w.__try=letter(w);w.__dark=S.light==='dark';
+  w.eval(`resetHero();try{closeSheet(false)}catch(e){};document.querySelectorAll('.sheet.on').forEach(e=>e.classList.remove('on'));if(VIEW_CHASE)chaseOff();
+    store.letters=()=>[window.__try];schemePref=()=>window.__dark?'dark':'light';syncScheme();pickLetter(window.__try);`);
+  if(S.scene==='chase')w.eval('syncView();chaseOn()');
+  if(S.scene==='whole')w.eval(`setTimeout(()=>{G.zTarget=1},350)`);
+  if(S.scene==='near')w.eval(`setTimeout(()=>{G.zTarget=G.fitZoom(fitKm(window.__try))*2.5},350)`);
+  if(S.scene==='release')w.eval(`openDrift(window.__try,()=>{})`);
+  if(S.scene==='arrive')w.eval(`openArrive(window.__try,()=>{window.__try.pk=1;openRead(window.__try)})`);}
+function row(id,o){const el=document.getElementById(id);for(const [k,v] of Object.entries(o)){const b=document.createElement('button');b.textContent=v;b.setAttribute('aria-pressed',S[id]===k);
+  b.onclick=()=>{S[id]=k;for(const x of el.children)x.setAttribute('aria-pressed',x===b);go();};el.append(b);}}
+if(!APP)row('look',LOOK);row('scene',SCENE);row('wx',WX);row('light',LIGHT);
+F.src='../../../index.html?gl=1&try='+Date.now();F.onload=go;
+</script>

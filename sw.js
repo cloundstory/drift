@@ -1,67 +1,95 @@
-/* จดหมายสายลม — service worker (ใช้เฉพาะตอน host บน http/https)
-   กลยุทธ์: network-first สำหรับตัวหน้า (อัปเดตเวอร์ชันใหม่ได้ทันที)
-            cache-fallback เมื่อออฟไลน์
-   ไม่แคช API พยากรณ์/geocoding — ข้อมูลอากาศต้องสดเสมอ */
-const CACHE = 'letter-wind-v2';
-const SHELL = ['./', './index.html'];
+/* Drift offline shell. A new worker waits for open app tabs to close.
+   The shell is tied to this build; weather survives shell updates. */
+const SHELL_REVISION = 'c1ec11aff36defd31724742af0516bc062d94185bc88b8c42fc398b77a073397';
+const BASE = new URL('./', self.location.href);
+const OWNER = 'letter-wind:' + BASE.pathname + ':';
+const CACHE = OWNER + 'shell-' + SHELL_REVISION;
+const WEATHER = OWNER + 'weather-v1';
+const INDEX = new URL('index.html', BASE).href;
+const MANIFEST = new URL('wind/index.json', BASE).href;
+const CLOUDS = new URL('wind/clouds.json', BASE).href;
 
+async function isShell(res){
+  if(!res.ok || !/text\/html/i.test(res.headers.get('Content-Type')||'')) return false;
+  const body=(await res.clone().text()).replace(/\r\n/g,'\n');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
+  return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')===SHELL_REVISION;
+}
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil((async()=>{
+    const res=await fetch(new Request(INDEX,{cache:'reload'}));
+    if(!await isShell(res)) throw Error('Shell does not match worker build');
+    const c=await caches.open(CACHE);
+    await c.put(INDEX,res);
+    // No skipWaiting or page reload: writing/reading continues on the old worker.
+  })());
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(ks => Promise.all(ks.filter(k => /^letter-wind-v\d+$/.test(k) && k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-
-async function remember(req, res, wind=false){
+async function remember(req,res,wind=false){
   if(!res.ok) return;
-  const c=await caches.open(CACHE);
+  const c=await caches.open(WEATHER);
   await c.put(req,res);
   if(wind){
-    const keys=(await c.keys()).filter(k=>{
-      const u=new URL(k.url); return u.pathname.includes('/wind/')&&u.pathname.endsWith('.bin');
-    });
-    await Promise.all(keys.slice(0,Math.max(0,keys.length-4)).map(k=>c.delete(k)));
+    // Winds and world clouds are pruned apart, so neither pushes the other out of the offline copy.
+    const cloud=k=>/\/clouds-[0-9a-f]{16}\.bin$/.test(new URL(k.url).pathname), mine=cloud(req);
+    const keys=(await c.keys()).filter(k=>new URL(k.url).pathname.endsWith('.bin')&&cloud(k)===mine), most=mine?2:4;
+    await Promise.all(keys.slice(0,Math.max(0,keys.length-most)).map(k=>c.delete(k)));
   }
 }
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;   /* Open-Meteo ผ่านตรง ไม่แตะ */
-  const name=url.pathname.split('/').pop();
-  /* Studies own their in-memory fixtures; don't grow the production cache with them. */
-  if(/-studies\.html$/.test(name)||['all-on-globe.html','sky-mobile.html','storm-mobile.html','pencil-world-preview.html'].includes(name)
-      ||url.pathname.includes('/tools/')||url.searchParams.has('qa')) return;
-
-  /* ไฟล์แคชลม (ข้อ 58) — แต่ละรอบดึงมี ?v= ของตัวเอง ไฟล์เดิมจึงไม่มีวันเปลี่ยนเนื้อใน
-     ใช้ cache-first ได้ ไม่ต้องโหลด 56 KB ใหม่ทุกครั้งที่เปิดแอป
-     ตัว index.json ไม่เข้าเงื่อนไขนี้ จึงยังเป็น network-first และรู้ว่ามีรอบใหม่เสมอ */
-  if (url.pathname.indexOf('/wind/') >= 0 && url.pathname.endsWith('.bin')) {
-    e.respondWith(
-      caches.open(CACHE).then(c=>c.match(req)).then(hit => hit || fetch(req).then(res => {
-        e.waitUntil(remember(req,res.clone(),true).catch(()=>{}));
-        return res;
-      }))
-    );
-    return;
+async function activate(){
+  // Recover legacy weather only if the unscoped cache owns our index.
+  for(const key of await caches.keys()){
+    if(/^letter-wind-v\d+$/.test(key)){
+      const old=await caches.open(key);
+      if(!await old.match(INDEX)) continue;
+      for(const req of await old.keys()){
+        const u=new URL(req.url);
+        if(u.origin===BASE.origin && u.pathname.startsWith(BASE.pathname+'wind/') &&
+           (u.pathname.endsWith('.bin')||u.href===MANIFEST)){
+          const res=await old.match(req);if(res?.ok) await remember(req,res,u.pathname.endsWith('.bin'));
+        }
+      }
+      await caches.delete(key);
+    }else if(key.startsWith(OWNER+'shell-') && key!==CACHE) await caches.delete(key);
   }
+  await self.clients.claim();
+}
+self.addEventListener('activate',e=>e.waitUntil(activate()));
 
-  e.respondWith(
-    fetch(req)
-      .then(res => {
-        e.waitUntil(remember(req,res.clone()).catch(()=>{}));
-        return res;
-      })
-      .catch(async()=>{
-        const c=await caches.open(CACHE), hit=await c.match(req);
-        if(hit) return hit;
-        if(req.mode==='navigate') return (await c.match('./index.html'))||Response.error();
-        return Response.error();
-      })
-  );
+async function shell(req){
+  try{
+    const res=await fetch(req);
+    if(!res.ok) throw Error('Shell unavailable');
+    // CDN propagation can deliver a different build. Show it online without
+    // overwriting the coherent offline fallback for this worker.
+    if(await isShell(res)){
+      try{const c=await caches.open(CACHE);await c.put(INDEX,res.clone());}catch(e){}
+    }
+    return res;
+  }catch(e){return (await (await caches.open(CACHE)).match(INDEX))||Response.error();}
+}
+async function weather(req,key,immutable,e){
+  let hit;try{hit=await (await caches.open(WEATHER)).match(key);}catch(err){}
+  if(immutable&&hit) return hit;
+  try{
+    const res=await fetch(req);
+    if(!res.ok) return hit||res;
+    e.waitUntil(remember(key,res.clone(),immutable).catch(()=>{}));
+    return res;
+  }catch(err){return hit||Response.error();}
+}
+self.addEventListener('fetch',e=>{
+  const req=e.request;if(req.method!=='GET') return;
+  const url=new URL(req.url);
+  if(url.origin!==BASE.origin || url.searchParams.has('qa')) return;
+  const path=url.pathname;
+  if(req.mode==='navigate' && (path===BASE.pathname||path===new URL(INDEX).pathname)){
+    e.respondWith(shell(req));return;
+  }
+  if(path===new URL(MANIFEST).pathname){e.respondWith(weather(req,MANIFEST,false,e));return;}
+  if(path===new URL(CLOUDS).pathname){e.respondWith(weather(req,CLOUDS,false,e));return;}
+  if(path.startsWith(BASE.pathname+'wind/') && /^[a-zA-Z0-9_-]+\.bin$/.test(path.slice((BASE.pathname+'wind/').length))){
+    e.respondWith(weather(req,req,true,e));
+  }
+  // APIs, studies, tools and arbitrary same-origin URLs pass through.
 });

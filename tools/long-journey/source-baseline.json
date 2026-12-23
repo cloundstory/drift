@@ -1,0 +1,38 @@
+[
+  {
+    "file": "index.html",
+    "sha256": "338444fac0a02bb9895974fe8a24dc92012276a83eb2b421993ea381f8de8db5"
+  },
+  {
+    "file": "thailand-weather-lab.html",
+    "sha256": "bfe2aad030c097b8b57f66c404a3d6417aa38d7feba567320ac9c43db41bdbe4"
+  },
+  {
+    "file": "tools/thailand-lab/map-study.js",
+    "sha256": "385edf83e5f257b98d5c94f1e34f993a7be35d97a2f53656feb62b688d32fec4"
+  },
+  {
+    "file": "tools/thailand-lab/map-wind.js",
+    "sha256": "27ef0ee7d8cb2f1a0731fd690bd048941336221853a1ef19ddf998a96473d706"
+  },
+  {
+    "file": "tools/thailand-lab/map-rain.js",
+    "sha256": "9c19a30361df0c50d2fac11c1eff9becd80ffd245b9fe19a104a02bf60762e7e"
+  },
+  {
+    "file": "tools/thailand-lab/pencil-wind-ink.js",
+    "sha256": "21efb7a64471c6293e24a0570bbd178aaac6113b0fdcef3df9704c48ad5c53fc"
+  },
+  {
+    "file": "tools/thailand-lab/paper-motion.js",
+    "sha256": "c9530b7c16c3e086eeb9cd50dacee37ed0a30e04bc6907947a85261c335ea7d2"
+  },
+  {
+    "file": "tools/thailand-lab/journey-layout.js",
+    "sha256": "680a6a45ccc37003b47a439582cc6f9a8f3d67f4f38f9fdd26c844b9c73f9157"
+  },
+  {
+    "file": "tools/thailand-lab/regional-cache.js",
+    "sha256": "e71a0b8898765c2d8eaed0f87a49846fcad5396262e5352acadc6be401183633"
+  }
+]

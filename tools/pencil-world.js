@@ -134,11 +134,24 @@ function installPencilWorld(){
     const key=palette.join(',');
     if(skyPalette!==key){skyPalette=key;document.body.style.background='linear-gradient(150deg,'+palette[0]+','+palette[1]+')';}
   };
+  const glSlot={r:(typeof DriftGLGlobe!=='undefined'&&DriftGLGlobe.wantsGL(location.search))?undefined:null,key:null,
+    make:()=>DriftGLGlobe.create(document.createElement('canvas'),{coastOut:COAST_OUT,coastIn:COAST_IN,coastSea:COAST_SEA,marks:detailMarks,
+      land:()=>{ const l=chaseLand(),R=DriftGLChase.landRings; return {world:R(l.world,null),sea:R(l.sea,l.box),box:l.box}; }})};
   G.sphere=function(ctx){
     atmosphere(ctx,true);
       // One stable topology during drag and rest. Exact pose keeps the baked
       // coast/grid aligned with the live routes; 2x sampling smooths thin strokes.
       const dpr=2,key='pencil-world:'+stableLines.poseKey(this,sunKey(),dpr);
+      // ?gl=1 (decision 179, phase 1): the same cached layer drawn by WebGL2; false = canvas path below.
+      this.glNow=false;
+      const clouds=glSlot.r&&typeof worldClouds==='function'?worldClouds(glSlot.r):null;
+      if(glSlot.r!==null&&DriftGLGlobe.drawCached(glSlot,key+(scene.dark?':d':':l')+(clouds?clouds.key:''),()=>({clouds,W:this.W,H:this.H,dpr,CX:this.CX,CY:this.CY,R:this.R,
+        rotY:this.rotY,rotX:this.rotX,zoom:this.zoom,sun:sunVec(),skin:SKIN,soft:SOFT,layers:LAYERS,nightMul:NIGHTMUL,
+        dark:scene.dark,sheen:scene.sheen}),ctx,this.W,this.H)){
+        this.glNow=true;this.liftNight(ctx);
+        if(this.terminator())this.cities(ctx,false);
+        return;
+      }
       if(!this._cv){this._cv=document.createElement('canvas');this._cx=this._cv.getContext('2d');}
       if(this._key!==key){
         this._key=key;

@@ -1,0 +1,50 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drift · ตรวจออฟไลน์และอัปเดต</title>
+<script src="study-storage.js"></script>
+<style>body{margin:0;font:14px system-ui;background:#eeece7;color:#444;display:flex;flex-direction:column;height:100dvh}header{padding:12px;display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;padding:6px 12px;border:1px solid #b7b2a8;border-radius:18px;background:transparent}p{margin:0 12px 8px}iframe{flex:1;min-height:0;width:100%;border:0}#evidence{display:none}</style>
+<header><button id="install">เปิดฉบับ A</button><button id="update">เตรียมฉบับ B</button><button id="offline">จำลองเซิร์ฟเวอร์ขัดข้อง</button><button id="reload">เปิดแอพใหม่</button><button id="online">คืนการเชื่อมต่อ</button><button id="close">ปิดแอพเพื่ออัปเดต</button><button id="arrival">รับจดหมายจำลอง</button><button id="cleanup">จบการตรวจ</button></header>
+<p>แอพจริง · จดหมายและข้อมูลลมจำลอง · ทดสอบแยกจากข้อมูลของคุณ</p><p id="status" role="status">พร้อมตรวจ</p><iframe id="app" title="Drift native PWA fixture"></iframe><output id="evidence"></output>
+<script>
+const frame=document.querySelector('#app'),status=document.querySelector('#status'),history=[];let reg=null,server={version:'A',down:false};
+let snapshotJob=Promise.resolve();
+navigator.serviceWorker.getRegistration('/pwa/').then(r=>{if(r)reg=r;});
+async function command(body){server=await (await fetch('/control',{method:'POST',body})).json();}
+function loaded(){return new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));}
+async function open(){const done=loaded();frame.src='/pwa/index.html?visit='+Date.now();await done;}
+function snapshot(){return snapshotJob=snapshotJob.catch(()=>{}).then(readSnapshot);}
+async function readSnapshot(){
+ let state={server,active:reg?.active?.state||null,waiting:reg?.waiting?.state||null,installing:reg?.installing?.state||null,open:!!frame.getAttribute('src')};
+ if(frame.getAttribute('src')){
+   const w=frame.contentWindow;state.controller=!!w.navigator.serviceWorker.controller;
+   state.build=[...w.document.childNodes].filter(n=>n.nodeType===8).map(n=>n.textContent).find(s=>s.includes('PWA synthetic build'))?.trim()||null;
+   state.sheet=w.eval('sheetOpen');state.draft=w.document.querySelector('#cBody')?.value||'';state.arrival=w.eval('aPHASE');
+ }
+ const owned=(await caches.keys()).filter(k=>k.startsWith('letter-wind:/pwa/:'));state.caches=[];
+ for(const name of owned){const c=await caches.open(name);state.caches.push({name,entries:(await c.keys()).map(q=>new URL(q.url).pathname+new URL(q.url).search)});}
+ document.querySelector('#evidence').textContent=JSON.stringify(state);return state;
+}
+async function action(fn,label){try{await fn();history.push({label,...await snapshot()});status.textContent=label;}catch(e){status.textContent='ตรวจไม่สำเร็จ: '+e.message;}}
+// Wait on the registration, not navigator.ready (the harness stays outside scope).
+document.querySelector('#install').onclick=()=>action(async()=>{
+ await command('A');reg=await navigator.serviceWorker.register('/pwa/sw.js',{scope:'/pwa/',updateViaCache:'none'});
+ if(!reg.active)await new Promise((resolve,reject)=>{const worker=reg.installing;worker.addEventListener('statechange',()=>{if(worker.state==='activated')resolve();if(worker.state==='redundant')reject(Error('Worker install failed'));});});
+ await open();
+},'ฉบับ A พร้อมใช้งาน');
+document.querySelector('#update').onclick=()=>action(async()=>{await command('B');await reg.update();},'เตรียม B แล้ว · รอปิดแอพ');
+document.querySelector('#offline').onclick=()=>action(()=>command('down'),'เซิร์ฟเวอร์ขัดข้องจำลอง · เปิดแอพใหม่เพื่อทดสอบ');
+document.querySelector('#online').onclick=()=>action(()=>command('up'),'คืนการเชื่อมต่อแล้ว');
+document.querySelector('#reload').onclick=()=>action(open,server.down?'เปิดแอพขณะเซิร์ฟเวอร์ขัดข้อง (จำลอง)':'เปิดแอพแล้ว');
+document.querySelector('#close').onclick=()=>action(async()=>{const done=loaded();frame.src='about:blank';await done;frame.removeAttribute('src');},'ปิดแอพแล้ว · พร้อมรับอัปเดต');
+document.querySelector('#arrival').onclick=()=>action(async()=>{
+ frame.contentWindow.eval("closeSheet();const fixtureArrival={...store.letters()[0],dir:'in',pk:false,read:false};store.put(fixtureArrival);openRead(fixtureArrival);");
+},'ฉากรับในแอพที่โหลดจากแคช');
+document.querySelector('#cleanup').onclick=()=>action(async()=>{
+ clearInterval(poll);await snapshotJob;
+ const done=loaded();frame.src='about:blank';await done;frame.removeAttribute('src');await reg?.unregister();reg=null;
+ for(const name of await caches.keys())if(name.startsWith('letter-wind:/pwa/:'))await caches.delete(name);
+},'ล้างเฉพาะแคชทดสอบแล้ว');
+frame.addEventListener('load',()=>{
+ if(!frame.getAttribute('src')||frame.getAttribute('src')==='about:blank')return;
+ frame.contentWindow.setTimeout(()=>{frame.contentWindow.eval("openRead(store.letters()[0])");},350);
+});
+const poll=setInterval(()=>snapshot().catch(()=>{}),500);
+</script></html>

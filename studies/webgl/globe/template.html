@@ -1,0 +1,1157 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>drift — ลูกโลกแบบเดิมใน WebGL</title>
+<style>
+:root{--ink:#5b606b;--soft:#8a8f99;--pill:rgba(255,255,255,.55);--pillb:rgba(150,128,90,.35)}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+body{background:linear-gradient(150deg,#f0ece2,#e2e5e3);font-family:"Noto Serif Thai","Sukhumvit Set",Georgia,serif;color:var(--ink);transition:background .6s}
+body.dark{background:linear-gradient(150deg,#202735,#303747);--ink:#c9ccd2;--soft:#8d93a0;--pill:rgba(40,46,60,.6);--pillb:rgba(198,161,102,.35)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 16px) 18px 0;pointer-events:none}
+.logo{font-size:15px;letter-spacing:.42em;color:var(--soft)}
+.btns{display:flex;gap:10px;pointer-events:auto}
+.btns button{width:38px;height:38px;border-radius:50%;border:1px solid var(--pillb);background:var(--pill);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.btns button.on{border-color:rgba(198,154,84,.8)}
+.cap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 38px);text-align:center;pointer-events:none}
+.cap,.foot{text-shadow:0 0 10px rgba(240,236,226,.9),0 0 3px rgba(240,236,226,.8)}
+body.dark .cap,body.dark .foot{text-shadow:0 0 10px rgba(32,39,53,.95),0 0 3px rgba(32,39,53,.9)}
+body.nite:not(.dark) .cap,body.nite:not(.dark) .foot{color:#eef0f4;text-shadow:0 0 10px rgba(32,39,53,.85),0 0 3px rgba(32,39,53,.8)}
+body.nite:not(.dark) .cap .b,body.nite:not(.dark) .logo{color:#d6dae2}
+body .cap,body .foot,body .logo{transition:color .8s}
+.cap .a{font-size:16px;letter-spacing:.06em}
+.cap .b{font-size:12.5px;color:var(--soft);margin-top:6px}
+.routes{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 66px);display:flex;justify-content:center;gap:8px;pointer-events:auto}
+.routes button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:16px;border:1px solid var(--pillb);background:var(--pill);color:var(--soft);cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.routes button.on{color:var(--ink);border-color:rgba(198,154,84,.8)}
+.opts{top:calc(env(safe-area-inset-top) + 104px);gap:5px}
+.opts button{font-size:12px;padding:5px 8px}
+.opts .gap{width:4px}
+.opts2{top:calc(env(safe-area-inset-top) + 140px)}
+.foot{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);text-align:center;font-size:10.5px;color:var(--soft);opacity:.75;pointer-events:none;font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif}
+canvas{transition:opacity .22s}
+#nogl{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<header><div class="logo">drift</div><div class="btns"><button id="bClose" title="ดูจดหมายใกล้">◎</button><button id="bTheme" title="สว่าง/มืด">◐</button></div></header>
+<div class="routes" id="routes"></div>
+<div class="routes opts" id="opts"><button data-v="top">มุมบน</button><button data-v="chase">ตามหลัง</button><span class="gap"></span><button data-w="clear">ฟ้าใส</button><button data-w="drizzle">ฝนปรอย</button><button data-w="heavy">ฝนหนัก</button><button data-w="storm">พายุ</button></div>
+<div class="routes opts opts2" id="tms"><button data-t="real">เวลาจริง</button><button data-t="dawn">เช้า</button><button data-t="dusk">เย็น</button><button data-t="night">กลางคืน</button></div>
+<div class="cap"><div class="a" id="capA">จดหมายของคุณกำลังไปหา เชียงใหม่</div><div class="b" id="capB"></div></div>
+<div class="foot"><span id="footTx">ลมจริง 17 ธ.ค. · ฝนทดลองจากปุ่ม · ลากหมุน ถ่างนิ้วซูม</span></div>
+<div id="nogl">เครื่องนี้เปิด WebGL2 ไม่ได้</div>
+<script>
+'use strict';
+const WT=/*__WIND__*/,COAST_RAW='/*__COAST_RAW__*/',COAST_SEA_RAW='/*__COAST_SEA__*/';
+const RAD=Math.PI/180,DEG=180/Math.PI,ER=6371;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- ข้อมูลลมจริง (กริด 1° ไทยและรอบ ๆ 24 ช่วง ช่วงละ 3 ชม.) ---------- */
+const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',M64={};for(let i=0;i<64;i++)M64[B64[i]]=i;
+const WB=Uint8Array.from(atob(WT.b64),c=>c.charCodeAt(0)),WM=WT.meta,WN=WM.nx*WM.ny,WS=WM.slices;
+const wv=(v,sl,ix,iy)=>WB[(v*WS+sl)*WN+iy*WM.nx+ix];
+function windLL(lat,lng,fs){
+  const fx=clamp((lng-WM.lo0)/WM.step,0,WM.nx-1.001),fy=clamp((lat-WM.la0)/WM.step,0,WM.ny-1.001);
+  const f0=clamp(fs,0,WS-1.001),s0=Math.floor(f0),s1=Math.min(WS-1,s0+1),fa=f0-s0;
+  const ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;let e=0,n=0,g=0;
+  for(const [sl,ws] of [[s0,1-fa],[s1,fa]])for(const [dx,dy,w] of [[0,0,(1-ax)*(1-ay)],[1,0,ax*(1-ay)],[0,1,(1-ax)*ay],[1,1,ax*ay]]){
+    const sp=wv(0,sl,ix+dx,iy+dy)*2,dr=wv(1,sl,ix+dx,iy+dy)*5.625*RAD,k=w*ws;
+    e+=-sp*Math.sin(dr)*k;n+=-sp*Math.cos(dr)*k;g+=wv(2,sl,ix+dx,iy+dy)*2*k;}
+  return {e,n,g};
+}
+
+/* ---------- ทรงกลม ---------- */
+const toXYZ=(lat,lng)=>{const a=lat*RAD,o=lng*RAD,c=Math.cos(a);return [c*Math.sin(o),Math.sin(a),c*Math.cos(o)];};
+function gcDist(A,B){const a=A.lat*RAD,b=B.lat*RAD,d=(B.lng-A.lng)*RAD;return ER*Math.acos(clamp(Math.sin(a)*Math.sin(b)+Math.cos(a)*Math.cos(b)*Math.cos(d),-1,1));}
+function bearing(A,B){const a=A.lat*RAD,b=B.lat*RAD,d=(B.lng-A.lng)*RAD;return (Math.atan2(Math.sin(d)*Math.cos(b),Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(d))*DEG+360)%360;}
+function destPoint(lat,lng,brg,km){const d=km/ER,t=brg*RAD,a=lat*RAD,o=lng*RAD;
+  const a2=Math.asin(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(t));
+  const o2=o+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(a2));return {lat:a2*DEG,lng:o2*DEG};}
+function slerpLL(A,B,t){const a=toXYZ(A.lat,A.lng),b=toXYZ(B.lat,B.lng),d=Math.acos(clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1));
+  if(d<1e-9)return {lat:A.lat,lng:A.lng};const s=Math.sin(d),k0=Math.sin((1-t)*d)/s,k1=Math.sin(t*d)/s;
+  const x=a[0]*k0+b[0]*k1,y=a[1]*k0+b[1]*k1,z=a[2]*k0+b[2]*k1;return {lat:Math.asin(clamp(y,-1,1))*DEG,lng:Math.atan2(x,z)*DEG};}
+
+/* ---------- การเดินทาง: กรุงเทพ → ปลายทางที่เลือก ---------- */
+const ROUTES={
+  cnx:{name:'เชียงใหม่',lat:18.79,lng:98.98},
+  hh:{name:'หัวหิน',lat:12.57,lng:99.96},
+  ccs:{name:'ฉะเชิงเทรา',lat:13.69,lng:101.07}};
+let routeKey=(new URLSearchParams(location.search).get('to')||'cnx');if(!ROUTES[routeKey])routeKey='cnx';
+const A={lat:13.75,lng:100.5};let Bp=ROUTES[routeKey];
+const SLOT0=1.9;let SPAN_H=18,SPAN_S=SPAN_H/WM.stepH;   /* 17 ธ.ค. ราว 09:00 UTC เป็นต้นไป */
+const JOURNEY=60,HOLD=6;
+let PATH;
+function buildPath(){
+  const dist=gcDist(A,Bp),N=180,out=[{lat:A.lat,lng:A.lng}];let p={lat:A.lat,lng:A.lng};
+  for(let k=0;k<600;k++){
+    const left=gcDist(p,Bp);if(left<dist/N*1.2)break;
+    const prog=1-left/dist,w=windLL(p.lat,p.lng,SLOT0+prog*SPAN_S),sp=Math.hypot(w.e,w.n);
+    const tb=bearing(p,Bp)*RAD,tx=Math.sin(tb),ty=Math.cos(tb),pull=1+3.5*prog*prog;
+    const mix=.55*Math.min(1,sp/25),vx=tx*pull+(sp>0?w.e/sp:0)*mix,vy=ty*pull+(sp>0?w.n/sp:0)*mix;
+    p=destPoint(p.lat,p.lng,(Math.atan2(vx,vy)*DEG+360)%360,dist/N);out.push(p);
+  }
+  out.push({lat:Bp.lat,lng:Bp.lng});
+  const cum=[0];for(let i=1;i<out.length;i++)cum.push(cum[i-1]+gcDist(out[i-1],out[i]));
+  let span=dist;for(const q of out){span=Math.max(span,gcDist(A,q),gcDist(Bp,q));}
+  return {pts:out,cum,len:cum[cum.length-1],dist,span};
+}
+function setRoute(k){routeKey=k;Bp=ROUTES[k];
+  SPAN_H=clamp(Math.round(gcDist(A,Bp)/32.8),2,18);SPAN_S=SPAN_H/WM.stepH;   /* เวลาเดินทางตามระยะ เหมือนลมพาไปจริง */
+  PATH=buildPath();}
+setRoute(routeKey);
+function posAt(prog){const want=clamp(prog,0,1)*PATH.len,c=PATH.cum;let i=1;while(i<c.length-1&&c[i]<want)i++;
+  const t=(want-c[i-1])/Math.max(1e-9,c[i]-c[i-1]);return slerpLL(PATH.pts[i-1],PATH.pts[i],clamp(t,0,1));}
+
+/* ---------- อากาศรายช่วง: โครงเดียวกับ legs ของแอป [t, hold, spd, dir, pre, kind, sev, gst, wc]
+   ลมและลมกระโชกมาจากกริดพยากรณ์จริง ส่วนฝนกับรหัสอากาศมาจากปุ่มทดลอง (ข้อมูลแคชลมไม่มีฝน) */
+const GUST_HOLD=50,GUST_LOST=95,NSEG=12;
+const KIND_WORD=['ฟ้าเปิด','ลมพัด','ฝนปรอย','ฝนหนัก','ลมกระโชกแรง','ฝนฟ้าคะนอง','พายุ'];
+let WX=(new URLSearchParams(location.search).get('wx')||'drizzle');if(!['clear','drizzle','heavy','storm'].includes(WX))WX='drizzle';
+let LEGS=[];
+function buildLegs(){
+  LEGS=[];const sd=routeKey.charCodeAt(0)*.37;
+  for(let i=0;i<NSEG;i++){
+    const tm=(i+.5)/NSEG,p=posAt(tm),w=windLL(p.lat,p.lng,SLOT0+tm*SPAN_S),spd=Math.hypot(w.e,w.n),dir=(Math.atan2(-w.e,-w.n)*DEG+360)%360;
+    const n=.5+.5*Math.sin(i*1.7+sd)*Math.cos(i*.61+sd*2.3);
+    let pre=0,wc=i%3?1:0,cov=.1;
+    if(WX==='drizzle'){if(n<.28){pre=0;wc=3;cov=.32;}else{pre=+(.25+.7*n).toFixed(2);wc=pre<.5?51:pre<.8?53:61;cov=.55+.3*n;}}
+    else if(WX==='heavy'){pre=+(3+9*n).toFixed(1);wc=pre>8?65:n>.5?81:63;cov=.86+.12*n;}
+    /* พายุฝนฟ้าคะนอง (รหัส 95 แบบเดียวกับ Open-Meteo): ฟ้าแลบเฉพาะช่วงที่เป็นพายุจริง */
+    else if(WX==='storm'){pre=+(4+10*n).toFixed(1);wc=n>.42?95:pre>8?65:63;cov=.9+.08*n;}
+    const gst=w.g,sev=gst>=GUST_LOST?2:gst>=GUST_HOLD?1:0;
+    const kind=sev>=3?6:wc>=95?5:sev>=1?4:pre>=2.5?3:pre>=.15?2:spd>=22?1:0;
+    LEGS.push({t:i/NSEG,spd,dir,pre,kind,sev,gst,wc,cov});
+  }
+  /* ช่วงที่จดหมายบินทะลุเมฆ: ตามฟิสิกส์ จดหมายบินต่ำกว่าฐานเมฆฝน ฝนจึงตกลงมาจากข้างบน
+     จะเข้าไปในเมฆได้ก็เฉพาะเมฆชั้นต่ำหรือหมอกที่ลงมาถึงระดับจดหมาย ซึ่งคือช่วงฝนละออง (รหัส 45-57)
+     ห่างกันอย่างน้อย 3 ช่วง ไม่เกิน 3 ครั้งต่อเที่ยว ฝนหนักกับพายุไม่มีช่วงทะลุ */
+  PASS=[];const cand=[];for(let i=1;i<NSEG-1;i++){const l=LEGS[i];if(l.wc>=45&&l.wc<=57&&l.cov>=.5)cand.push({i,w:l.cov+l.pre});}
+  cand.sort((a,b)=>b.w-a.w);for(const c of cand){if(PASS.length>=3)break;if(PASS.every(p=>Math.abs(p.i-c.i)>=3))PASS.push(c);}
+  PASS=PASS.map(c=>({i:c.i,pc:(c.i+.5)/NSEG,pre:LEGS[c.i].pre})).sort((a,b)=>a.pc-b.pc);
+}
+let PASS=[];const PASS_HW=2.3/60;   /* ครึ่งช่วงทะลุเมฆ ราว 2.3 วินาที */
+const WET={mm:0,last:0};
+const legAt=prog=>LEGS[clamp(Math.floor(prog*NSEG),0,NSEG-1)];
+
+/* ---------- ริ้วลม: แบบเดียวกับ baseStreams ของ drift (13 × 11 เมล็ด × 45 ก้าว) ---------- */
+/* เดิม: สนามลมกว้างอย่างน้อย 750 กม. ทุกเส้นทาง แต่กล้องซูมตามความยาวเส้นทาง
+   เส้นทางสั้นจึงเห็นเมล็ดลมแค่ 2-3 เส้นในจอ ตอนนี้ผูกสนามลมกับ "สิ่งที่อยู่ในจอ" แทน
+   จำนวนริ้วต่อจอเท่ากันทุกระยะ ลมยังเป็นลมจริงจากกริดพยากรณ์เดิม */
+const STREAM={COLS:11,STEPS:45};
+let FIELD={mid:{lat:16,lng:100},hx:750,hy:750};
+function buildStreams(fs){const g=streamGen(fs);let r;while(!(r=g.next()).done);return r.value;}
+/* สร้างเป็นชิ้นเล็ก ๆ ได้ แบ่งทำทีละไม่กี่มิลลิวินาทีต่อเฟรม จะได้ไม่สะดุดตอนเปลี่ยนชุดลม */
+function* streamGen(fs){
+  const {mid,hx,hy}=FIELD,brg0=bearing(A,Bp)*RAD,lines=[],seeds=[];
+  const nx=Math.cos(brg0),ny=-Math.sin(brg0);   /* แนวตั้งฉากกับเส้นทาง (ตะวันออก, เหนือ) */
+  if(VIEW==='chase'&&CH.ok){
+    /* มุมตามหลัง: ลมเป็นสายอากาศลอยอยู่รอบจดหมายในสามมิติ ไม่ใช่เส้นบนพื้น
+       วางเมล็ดให้กระจายเท่ากันบนจอ ไล่ระยะจากใกล้กล้องไปถึงขอบฟ้า สูงตั้งแต่เหนือพื้นจนถึงฟ้า */
+    let sv=routeKey.charCodeAt(0)*31+Math.round(fs/3600)*7+1;const R=()=>{sv=(Math.imul(sv,1664525)+1013904223)>>>0;return sv/4294967296;};
+    const N=Math.round((MOBILE?120:170)*QL),Ue=nrm(CH.E),s0=Math.max(CH.bKm*.3,CH.aKm*.45),s1=Math.max(s0*3,Math.min(CH.bKm*6,CH.hor*ER*1.15));
+    for(let t=0;t<N*4&&seeds.length<N;t++){
+      const sk=s0*Math.pow(s1/s0,Math.min(1,(seeds.length+R())/N));
+      const cx=(R()*2-1)*W*.58,cy=(R()*2-1)*H*.5,dv=nrm([cx,cy,-CH.F]);
+      const wd=add(add(scl(CH.right,dv[0]),scl(CH.up,dv[1])),scl(CH.rows[2],dv[2]));
+      const vu=dot3(wd,Ue),hz=Math.sqrt(Math.max(1e-6,1-vu*vu)),P=add(CH.E,scl(wd,(sk/ER)/Math.max(.08,hz)));
+      const r=Math.hypot(P[0],P[1],P[2]),alt=(r-1)*ER;
+      if(alt<CH.aKm*.06||alt>CH.aKm*1.4+sk*.04)continue;
+      const v=sub(P,CH.E),tt=-dot3(CH.E,v)/dot3(v,v);if(tt>0&&tt<1&&dot3(add(CH.E,scl(v,tt)),add(CH.E,scl(v,tt)))<1)continue;
+      let p={lat:Math.asin(clamp(P[1]/r,-1,1))*DEG,lng:Math.atan2(P[0],P[2])*DEG};
+      const steps=26,step=Math.max(.25,sk*.013),w0=windLL(p.lat,p.lng,fs);
+      if(Math.hypot(w0.e,w0.n)>.5)p=destPoint(p.lat,p.lng,(Math.atan2(w0.e,w0.n)*DEG+180)%360,step*steps*.4);
+      seeds.push({p,r,step,steps,w:1,v:R()});if((t&7)===7)yield;
+    }
+    }else{
+    const stepKm=Math.max(.4,hx*2/70),ROWS=clamp(Math.round(STREAM.COLS*hy/hx),11,26),COLS=STREAM.COLS;
+    for(let i=0;i<ROWS;i++){
+      const dn=(i/(ROWS-1)-.5)*2*hy*.96;
+      const c=Math.abs(dn)<1e-6?mid:destPoint(mid.lat,mid.lng,dn>0?0:180,Math.abs(dn));
+      for(let j=0;j<COLS;j++){
+        const h=i*31+j*7,jitA=(Math.sin(h*12.9898)*.5+.5)*360,jitR=(Math.sin(h*78.233)*.5+.5)*(hx*2/(COLS-1))*.7;
+        const de=(j/(COLS-1)-.5)*2*hx*.96;
+        let p=Math.abs(de)<1e-6?{lat:c.lat,lng:c.lng}:destPoint(c.lat,c.lng,de>0?90:270,Math.abs(de));
+        if(jitR>.05)p=destPoint(p.lat,p.lng,jitA,jitR);
+        const q=Math.min(.97,Math.abs(de*nx+dn*ny)/hx);
+        seeds.push({p,step:stepKm,w:Math.pow(1-q*q,.9)});
+      }
+    }
+  }
+  let si=0;for(const sd of seeds){if((++si&3)===0)yield;
+    let p=sd.p;const rr=sd.r||1,pts=[scl(toXYZ(p.lat,p.lng),rr)],gs=[0];let ok=true,spd=0,turn=0,prev=null;
+    for(let k=0;k<(sd.steps||STREAM.STEPS);k++){
+      const w=windLL(p.lat,p.lng,fs),sp=Math.hypot(w.e,w.n);
+      if(sp<.5){ok=false;break;}
+      if(sp>spd)spd=sp;
+      const br=(Math.atan2(w.e,w.n)*DEG+360)%360;
+      if(prev!==null){turn+=Math.abs(((br-prev+540)%360)-180);if(turn>450)break;}
+      prev=br;p=destPoint(p.lat,p.lng,br,sd.step);pts.push(scl(toXYZ(p.lat,p.lng),rr));
+      gs.push(clamp((w.g-35)/40,0,1));
+    }
+    if(ok&&pts.length>2)lines.push({pts,gs,w:sd.w,spd,v:sd.v||0});
+  }
+  /* เป็น instance ของส่วนเส้น: A(3) B(3) W(2) K(4) F(2) */
+  let n=0;for(const l of lines)n+=l.pts.length-1;
+  const f=new Float32Array(n*14);let o=0;
+  lines.forEach((l,li)=>{const last=l.pts.length-1,inten=clamp((l.spd||10)/70,.12,1);
+    for(let i=1;i<=last;i++){const a=l.pts[i-1],b=l.pts[i];
+      f.set([a[0],a[1],a[2],b[0],b[1],b[2],(i-1)/last,i/last,(li*.137)%1.7,inten,l.w,l.gs[i],i/last,l.v],o);o+=14;}});
+  return {data:f,count:n};
+}
+
+/* ---------- ชายฝั่ง + รอยแรเงา 900 เส้น (คณิตเดียวกับ pencil world B) ---------- */
+const decodeW=r=>{const o=[];for(let i=0;i<r.length;i+=4)o.push([(M64[r[i+2]]*64+M64[r[i+3]])*.25-90,(M64[r[i]]*64+M64[r[i+1]])*.25-180]);return o;};
+const SEA_BOX=[92,-12,142,24],decodeS=r=>{const sx=(SEA_BOX[2]-SEA_BOX[0])/4095,sy=(SEA_BOX[3]-SEA_BOX[1])/4095,o=[];for(let i=0;i<r.length;i+=4)o.push([(M64[r[i+2]]*64+M64[r[i+3]])*sy+SEA_BOX[1],(M64[r[i]]*64+M64[r[i+1]])*sx+SEA_BOX[0]]);return o;};
+const inSea=q=>q[1]>=SEA_BOX[0]&&q[1]<=SEA_BOX[2]&&q[0]>=SEA_BOX[1]&&q[0]<=SEA_BOX[3];
+const pencilW=v=>.98+.15*Math.sin(v[0]*18+v[1]*13+v[2]*7)+.06*Math.sin(v[2]*31-v[1]*19+v[0]*11);
+function segsOf(polys,densify){
+  const out=[];
+  for(const poly of polys){
+    let vs=[];const flush=()=>{for(let i=1;i<vs.length;i++){const a=vs[i-1],b=vs[i];out.push(a[0],a[1],a[2],b[0],b[1],b[2],pencilW(a),pencilW(b),0,0,0,0,0,0);}vs=[];};for(let i=0;i<poly.length;i++){const p=poly[i];if(i&&(Math.abs(p[0]-poly[i-1][0])>5||Math.abs(p[1]-poly[i-1][1])>5)){flush();vs.push(toXYZ(p[0],p[1]));continue;}if(i&&densify){const q=poly[i-1],d=Math.hypot(p[0]-q[0],p[1]-q[1]),m=Math.ceil(d/densify);for(let k=1;k<m;k++)vs.push(toXYZ(q[0]+(p[0]-q[0])*k/m,q[1]+(p[1]-q[1])*k/m));}vs.push(toXYZ(p[0],p[1]));}
+    flush();
+  }
+  return new Float32Array(out);
+}
+const COAST=(function(){
+  const CW=COAST_RAW.split('|').map(decodeW),CS=COAST_SEA_RAW.split('|').map(decodeS),polys=[];
+  for(const l of CW){let seg=[];for(const q of l){if(inSea(q)){if(seg.length>1)polys.push(seg);seg=[];}else seg.push(q);}if(seg.length>1)polys.push(seg);}
+  for(const l of CS)polys.push(l);
+  return segsOf(polys,2);
+})();
+const HATCH=(function(){
+  const out=[];
+  for(let i=0;i<900;i++){
+    const y=1-2*(i+.5)/900,lat=Math.asin(y),lng=i*2.399963229728653;
+    const N={x:Math.cos(lat)*Math.sin(lng),y,z:Math.cos(lat)*Math.cos(lng)};
+    const E={x:Math.cos(lng),y:0,z:-Math.sin(lng)},No={x:-y*Math.sin(lng),y:Math.cos(lat),z:-y*Math.cos(lng)};
+    const ang=.57+.19*Math.sin(i*1.73),len=.015+.023*(.5+.5*Math.sin(i*2.13));
+    const T={x:E.x*Math.cos(ang)+No.x*Math.sin(ang),y:No.y*Math.sin(ang),z:E.z*Math.cos(ang)+No.z*Math.sin(ang)};
+    const X={x:E.x*Math.sin(ang)-No.x*Math.cos(ang),y:-No.y*Math.cos(ang),z:E.z*Math.sin(ang)-No.z*Math.cos(ang)};
+    const vs=[-1,-.28,.28,1].map((t,k)=>{const arc=t*len,bend=.0035*Math.sin(i*.83)*(1-t*t);
+      const x=N.x*Math.cos(arc)+T.x*Math.sin(arc)+X.x*bend,yy=N.y*Math.cos(arc)+T.y*Math.sin(arc)+X.y*bend,z=N.z*Math.cos(arc)+T.z*Math.sin(arc)+X.z*bend,n=Math.hypot(x,yy,z);
+      return [x/n,yy/n,z/n,[.48,1.04,.98,.36][k]];});
+    for(let k=1;k<4;k++){const a=vs[k-1],b=vs[k];out.push(a[0],a[1],a[2],b[0],b[1],b[2],a[3],b[3],0,0,0,0,0,0);}
+  }
+  return new Float32Array(out);
+})();
+
+/* ---------- ดวงอาทิตย์ตามเวลาจริง ---------- */
+function sunWorld(ms){
+  const d=new Date(ms),start=Date.UTC(d.getUTCFullYear(),0,1),doy=(ms-start)/864e5;
+  const dec=-23.44*Math.cos(2*Math.PI/365*(doy+10)),utcH=d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600;
+  return toXYZ(dec,-(utcH-12)*15);
+}
+/* เวลาของแสง: "เวลาจริง" คือเวลาที่จดหมายอยู่ตรงนั้นจริงตามข้อมูลพยากรณ์ (ออกเดินทาง t0 + SLOT0 ช่วง)
+   ปุ่มเช้า เย็น กลางคืน ล็อกเวลาไว้ให้ลองดูแสงแบบนั้นตลอดทาง */
+const T0MS=Date.parse(WM.t0+'Z'),DEP_MS=T0MS+SLOT0*WM.stepH*3600e3,DAY0=Date.parse(WM.t0.slice(0,10)+'T00:00Z')-7*3600e3;
+let TM=new URLSearchParams(location.search).get('time')||'real';if(!['real','dawn','dusk','night'].includes(TM))TM='real';
+let TFIX=DEP_MS;
+function sunElevAt(ms,lat,lng){const sv=sunWorld(ms),u=toXYZ(lat,lng);return Math.asin(clamp(sv[0]*u[0]+sv[1]*u[1]+sv[2]*u[2],-1,1))*DEG;}
+function fixTime(){if(TM==='night'){TFIX=DAY0+22*3600e3;return;}if(TM==='real')return;
+  const m=posAt(.5),[h0,h1]=TM==='dawn'?[4.5,9.5]:[14.5,20.5];let bd=1e9;
+  for(let h=h0;h<=h1;h+=1/60){const ms=DAY0+h*3600e3,d=Math.abs(sunElevAt(ms,m.lat,m.lng)-4);if(d<bd){bd=d;TFIX=ms;}}}
+const sunMsAt=prog=>TM==='real'?DEP_MS+prog*SPAN_H*3600e3:TFIX;
+const clockTH=ms=>{const d=new Date(ms+7*3600e3);return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')+' น.';};
+/* ไฟเมือง: พิกัดโดยประมาณของเมืองหลักในไทยและรอบ ๆ แล้วโปรยจุดไฟรอบเมือง ใหญ่มากจุดมาก */
+const CITY=[[13.75,100.5,10],[13.86,100.51,4],[13.6,100.6,4],[14.02,100.53,3],[18.79,98.98,5],[19.91,99.83,2],[18.29,99.49,2],[16.82,100.26,2],[15.7,100.14,2],
+  [16.43,102.83,3],[17.41,102.79,3],[14.97,102.1,4],[15.24,104.85,2],[14.35,100.57,2],[14.53,100.91,2],[14.8,100.65,1.5],[14.47,100.12,1.5],[14.02,99.53,1.5],
+  [13.54,99.81,1.5],[13.82,100.06,2],[12.57,99.96,2],[13.11,99.94,1.5],[12.93,100.88,3],[13.36,100.98,3],[12.68,101.28,2.5],[13.69,101.07,2],[12.61,102.1,1.5],
+  [11.81,99.8,1],[10.49,99.18,1.5],[9.14,99.33,2],[8.43,99.96,2],[7.01,100.47,3],[7.88,98.39,2.5],[17.97,102.63,3],[11.56,104.92,4],[13.36,103.86,2],[16.84,96.17,6],
+  [21.96,96.08,4],[3.14,101.69,6],[10.82,106.63,7],[16.88,99.13,1],[16.71,98.57,1],[17.01,99.82,1],[18.14,100.14,1],[18.78,100.78,1],[17.49,101.72,1],[17.88,102.74,1],
+  [17.16,104.15,1.5],[16.05,103.65,1.5],[14.88,103.49,1.5],[14.99,103.1,1.5],[16.48,99.52,1],[15.38,100.02,1],[15.19,100.13,1],[21.03,105.85,6],[16.05,108.2,3]];
+const LIGHTS=(function(){let sv=9137;const R=()=>{sv=(Math.imul(sv,1664525)+1013904223)>>>0;return sv/4294967296;},o=[];
+  for(const [la,lo,w] of CITY){const n=Math.round(5+w*3.2),sg=.05+.035*Math.sqrt(w);
+    for(let i=0;i<n;i++){const r=sg*Math.sqrt(-2*Math.log(R()+1e-6))*(i?1:.2),a=R()*6.283,lat=la+r*Math.sin(a),lng=lo+r*Math.cos(a)/Math.cos(la*RAD);
+      o.push({v:toXYZ(lat,lng),b:(.45+.55*R())*(i<3?1:.75),w,ph:R()*6.28});}}
+  return o;})();
+
+/* ---------- WebGL2 ---------- */
+const cv=document.getElementById('gl');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});
+if(!gl){document.getElementById('nogl').style.display='flex';throw new Error('no webgl2');}
+function prog(vs,fs){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh);}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name);}return {p,u};}
+
+/* ผิวโลก: ผิวซาตินสีเดียว แสงจริง เงากลางคืน หมอกที่เปิดเป็นวงรอบจดหมาย ขอบบรรยากาศ */
+const SURF=prog(`#version 300 es
+layout(location=0) in vec2 aQ; uniform vec4 uBox; uniform vec2 uRes;
+void main(){vec2 p=mix(uBox.xy,uBox.zw,aQ);gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`,
+`#version 300 es
+precision highp float;
+uniform vec3 uC;uniform vec2 uRes;uniform float uDpr,uDark,uFog,uHoleIn,uHoleOut,uT,uNightA,uRimA;uniform vec3 uSun,uLet,uPaper,uNight,uAtmo;
+uniform float uPersp,uF,uLetVis,uHazeA,uGold,uNightK,uWash,uFlash,uShK,uShE;uniform vec3 uE;uniform mat3 uM;
+uniform vec3 uSkyZ,uSkyH,uSunCol,uBelt,uFlashC,uShC,uInkS,uShX,uShY;uniform vec4 uSh[12];uniform int uShN;
+out vec4 o;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+  vec2 px=vec2(gl_FragCoord.x,uRes.y*uDpr-gl_FragCoord.y)/uDpr;
+  vec3 c=vec3(0);float a=0.;
+  vec3 n=vec3(0,0,1),V=vec3(0,0,1),rimDir,wdS=vec3(0);float cover=0.,rimS,haze=0.,elS=0.,dipS=0.;
+  if(uPersp<.5){
+    vec2 q2=(px-uC.xy)/uC.z;q2.y=-q2.y;float q=dot(q2,q2),r=sqrt(q);
+    if(r>1.08)discard;
+    if(q<1.){n=vec3(q2,sqrt(1.-q));cover=clamp((1.-r)*uC.z*uDpr+.5,0.,1.);}
+    rimS=(r-1.)/.022;rimDir=vec3(q2/max(r,1e-4),0);
+  }else{
+    /* มุมตามหลัง: ยิงรังสีจากตากล้องไปหาลูกโลกทีละพิกเซล ได้ขอบโลกโค้งจริง */
+    vec3 dv=normalize(vec3(px.x-uC.x,-(px.y-uC.y),-uF)),wd=dv*uM;
+    float EE=dot(uE,uE),b=dot(uE,wd),disc=b*b-(EE-1.);
+    vec3 up=uE/sqrt(EE);float el=asin(clamp(dot(wd,up),-1.,1.)),dip=acos(clamp(1./sqrt(EE),-1.,1.)),sH=el+dip;
+    float fw=max(fwidth(sH),1e-5);wdS=wd;elS=el;dipS=dip;
+    if(sH<fw*1.5&&b<0.){float t=-b-sqrt(max(disc,0.));vec3 h=uE+wd*t;n=normalize(h);V=-wd;cover=clamp(-sH/fw+.5,0.,1.);
+      haze=uHazeA*smoothstep(.18,1.,t/sqrt(EE-1.));}
+    rimS=sH/.075;rimDir=normalize(uE+wd*max(-b,0.));
+  }
+  if(cover>0.){
+    vec3 L=uSun;float d=dot(n,L),day=max(0.,d),nz=max(0.,dot(n,V));
+    /* กลางคืน */
+    float nf=(1.-smoothstep(-.30,.10,d))*uNightA;c=uNight*nf;a=nf;
+    /* วัสดุ pencil-detail ของ drift B */
+    vec3 h=normalize(L+V);float facing=max(0.,dot(n,h));
+    float k=clamp((d+.40)/.25,0.,1.),lit=k*k*(3.-2.*k),diffuse=pow(day,.7);
+    float dw=clamp((d+.20)/.40,0.,1.),warm=dw*dw*(3.-2.*dw);
+    float refl=(pow(facing,10.)*.36+pow(facing,42.)*.58)*min(1.,day*5.);
+    float edge=pow(1.-nz,3.)*day*(1.-uPersp*.7),form=pow(1.-nz,2.1)*(.10+.13*(1.-day))*(1.-uPersp*.6);
+    vec3 base=mix(vec3(155,170,181),vec3(68,85,107),uDark),night=mix(vec3(138,146,163),vec3(19,25,39),uDark),gain=mix(vec3(75,66,42),vec3(125,120,107),uDark);
+    vec3 body=night+(base-night)*warm+gain*diffuse-edge*vec3(14,8,8);
+    /* แสงทอง: พื้นที่ดวงอาทิตย์เพิ่งขึ้นหรือใกล้ตก อุ่นขึ้นเป็นแถบตามแนวกลางวันกลางคืน */
+    float gk=exp(-pow((d-.06)/.1,2.));body+=gk*mix(vec3(58,30,-6),vec3(78,44,4),uDark);
+    vec3 mc=(body+(vec3(255,250,234)-body)*refl)*(1.-form)/255.;
+    float ma=clamp(.88*lit*1.5,0.,1.);
+    c=mc*ma+c*(1.-ma);a=ma+a*(1.-ma);
+    if(uPersp>.5){
+      /* สีน้ำบนพื้น: แดดต่ำย้อมพื้นเป็นสีของแสง ด้านที่หันหาดวงอาทิตย์มีแสงสะท้อนอุ่นเรืองไปถึงขอบฟ้า */
+      float gk2=(.1+.32*uGold)*uWash*(1.-uNightK*.8)*(1.-.45*uDark);c=mix(c,c*uSunCol*1.04,gk2*a);
+      float gl3=pow(max(dot(wdS,uSun),0.),5.)*smoothstep(.0,1.,haze/max(uHazeA,1e-3))*uGold*uWash;c=mix(c,uSunCol*a,gl3*.5);
+      /* เงาเมฆบนพื้นตามแดดจริง: ทอดยาวออกไปฝั่งตรงข้ามดวงอาทิตย์ ข้างในแรเงาเส้นเฉียงสีเย็น */
+      if(uShK>.01){float shd=0.;for(int i=0;i<12;i++){if(i>=uShN)break;vec4 S=uSh[i];vec3 dv=n-S.xyz;vec2 q=vec2(dot(dv,uShX)/uShE,dot(dv,uShY))/S.w;
+          float r=length(q)*(1.+.13*sin(atan(q.y,q.x)*5.+S.w*7000.)+.06*sin(atan(q.y,q.x)*11.-S.w*3000.));shd=max(shd,1.-smoothstep(.62,1.,r));}
+        shd*=uShK*(1.-smoothstep(.5,1.,haze/max(uHazeA,1e-3)));
+        vec2 hq=px+vec2(sin(px.y*.07)*2.,0.);float hh2=abs(fract((hq.x*.8-hq.y*.6)/3.3)-.5),sl=1.-smoothstep(.08,.26,hh2);
+        c=mix(c,c*uShC*.8,shd*.8*(1.-.35*uDark));c=mix(c,uInkS*a,shd*sl*.42*(1.-.3*uDark));}
+    }
+    /* หมอก: ปิดฝั่งกลางวัน เปิดเป็นวงรอบจดหมาย มุมตามหลังมีหมอกไกลเพิ่มตามระยะ */
+    float cl=dot(n,uLet),hole=smoothstep(uHoleOut,uHoleIn,cl)*uLetVis;
+    float fa=max(uFog*(1.-hole)*smoothstep(-.25,.25,d),haze);
+    vec3 hz=mix(uPaper,mix(vec3(.24,.27,.37),vec3(.09,.1,.15),uDark),uNightK*uPersp*.9);
+    hz=mix(hz,uSkyH,uPersp*uWash*.85*(1.-uNightK*.7)*smoothstep(.2,1.,haze/max(uHazeA,1e-3)));
+    hz=mix(hz,uFlashC,uFlash*.5*uPersp);
+    c=hz*fa+c*(1.-fa);a=fa+a*(1.-fa);
+    float g=(hash(floor(px*uDpr))-.5)*.035;c+=g*a;
+    c*=cover;a*=cover;
+  }
+  /* ขอบบรรยากาศ ฝั่งโดนแดดอุ่นกว่า */
+  float lt=clamp(dot(rimDir,uSun)+.35,0.,1.);
+  float ga=uRimA*exp(-rimS*rimS)*(.25+.75*lt)*(1.+.025*sin(uT*.12))*(uPersp>.5?1.25:1.);
+  vec3 atm=mix(uAtmo,mix(vec3(.93,.62,.36),vec3(.88,.52,.28),uDark),uGold*.8);atm=mix(atm,mix(vec3(.42,.47,.62),vec3(.25,.29,.4),uDark),uNightK*.7);
+  c=atm*ga+c*(1.-ga);a=ga+a*(1.-ga);
+  if(uPersp>.5&&a<.999){
+    /* ท้องฟ้ามุมตามหลัง: กลางวันเป็นเนื้อกระดาษเดิม เย็นมีแสงทองเรืองตามขอบฟ้าฝั่งดวงอาทิตย์ กลางคืนเป็นหมึกน้ำเงินจาง */
+    vec3 upv=normalize(uE);float ca=dot(wdS,uSun),hgt=max(elS+dipS,0.);
+    /* สีน้ำบนฟ้า: ขอบฟ้าไล่ขึ้นไปฟ้าบน ฝั่งดวงอาทิตย์เรืองสีแดด ฝั่งตรงข้ามตอนแดดต่ำมีแถบชมพูเหนือเงาโลกสีน้ำเงิน
+       ลงสีเป็นเส้นเฉียงห่าง ๆ แบบดินสอสี ไม่ใช่ไล่สีเรียบ */
+    vec3 wc=mix(uSkyH,uSkyZ,smoothstep(0.,.2,hgt));
+    float anti=pow(max(-ca,0.),1.3);wc=mix(wc,uBelt,anti*exp(-pow((hgt-.045)/.03,2.))*.85);
+    wc=mix(wc,uSkyZ*.88,anti*exp(-hgt/.016)*.55*uGold);
+    wc=mix(wc,uSunCol,exp(-(1.-ca)*4.)*exp(-hgt*6.)*.6);
+    vec2 hp=px+vec2(sin(px.y*.05)*3.,0.);float hx=abs(fract((hp.x*.62+hp.y*.78)/3.6)-.5),pen=1.-smoothstep(.1,.3,hx);
+    float wa=uWash*(.76+.24*pen)*(1.-uNightK*.55);
+    wc=mix(wc,uFlashC,clamp(uFlash*exp(-hgt*2.5),0.,1.));wa=max(wa,uFlash*.75*exp(-hgt*2.5));
+    vec3 sc=wc*wa;float sa=wa;
+    float nA=uNightK*mix(.86,.6,uDark)*(1.-wa*.45);vec3 nc=mix(vec3(.2,.23,.33),vec3(.05,.06,.1),uDark);
+    nc=mix(nc,mix(vec3(.34,.37,.5),vec3(.1,.11,.17),uDark),exp(-hgt*9.)*.6);sc=nc*nA+sc*(1.-nA);sa=nA+sa*(1.-nA);
+    float sunH=asin(clamp(dot(uSun,upv),-1.,1.))+dipS;
+    float disk=(exp(-(1.-ca)*2600.)*.9+exp(-(1.-ca)*120.)*.35*uGold)*smoothstep(-.01,.012,sunH)*smoothstep(-.004,.004,hgt);
+    float ring=(1.-smoothstep(.00006,.00014,abs(1.-ca-.00075)))*smoothstep(-.01,.012,sunH)*smoothstep(-.004,.004,hgt)*.55;
+    vec3 dc=mix(vec3(1.,.93,.78),vec3(1.,.82,.55),uGold);sc=dc*disk+sc*(1.-disk);sa=disk+sa*(1.-disk);
+    vec3 ink=mix(vec3(.45,.4,.34),vec3(.95,.8,.6),uDark);sc=ink*ring+sc*(1.-ring);sa=ring+sa*(1.-ring);
+    c=c+sc*(1.-a);a=a+sa*(1.-a);}
+  if(a<.002)discard;
+  o=vec4(c,a);
+}`);
+
+/* เส้นทุกชนิดเป็นส่วนเส้นแบบ instance ขยายเป็นแถบบางในพิกัดจอ */
+const SEG=prog(`#version 300 es
+layout(location=0) in vec2 aQ;layout(location=1) in vec3 aA;layout(location=2) in vec3 aB;layout(location=3) in vec2 aW;layout(location=4) in vec4 aK;layout(location=5) in vec2 aF;
+uniform mat3 uM;uniform vec3 uC;uniform vec2 uRes;uniform vec3 uSun,uLetW;uniform int uMode;uniform float uBaseA,uWidth,uT,uFade,uFog,uHoleIn,uHoleOut,uNightA;uniform vec3 uColA,uColB;
+uniform float uPersp,uF,uHor,uAirK,uNearD,uCut,uCutS;uniform vec3 uE;
+out float vX;out float vH;out vec4 vCol;
+bool occ(vec3 P){vec3 v=P-uE;float t=-dot(uE,v)/dot(v,v);if(t<=0.||t>=1.)return dot(P,P)<1.;vec3 c=uE+v*t;return dot(c,c)<.9999;}
+void main(){
+  vec2 sa,sb;float z,dm=1.;
+  if(uPersp<.5){
+    vec3 pa=uM*aA,pb=uM*aB;
+    if(uMode==3){if(pa.z<.02||pb.z<.02){gl_Position=vec4(2,2,2,1);return;}}
+    else{
+      if(pa.z<0.&&pb.z<0.){gl_Position=vec4(2,2,2,1);return;}
+      if(pa.z<0.){float t=pa.z/(pa.z-pb.z);vec3 e=mix(pa,pb,t);e.xy=normalize(e.xy);e.z=0.;pa=e;}
+      else if(pb.z<0.){float t=pa.z/(pa.z-pb.z);vec3 e=mix(pa,pb,t);e.xy=normalize(e.xy);e.z=0.;pb=e;}
+    }
+    sa=uC.xy+vec2(pa.x,-pa.y)*uC.z;sb=uC.xy+vec2(pb.x,-pb.y)*uC.z;z=max(0.,(pa.z+pb.z)*.5);
+  }else{
+    /* มุมตามหลัง: ฉายแบบมีระยะลึก เห็นเฉพาะด้านหน้าขอบฟ้า ไกลออกไปจางลง */
+    if(uMode==5){if(occ(aA)||occ(aB)){gl_Position=vec4(2,2,2,1);return;}}
+    else if(dot(aA,uE)<1.||dot(aB,uE)<1.){gl_Position=vec4(2,2,2,1);return;}
+    vec3 qa=uM*(aA-uE),qb=uM*(aB-uE);float da=-qa.z,db=-qb.z,nr=.0004;
+    if(da<nr&&db<nr){gl_Position=vec4(2,2,2,1);return;}
+    if(da<nr){qa=mix(qa,qb,(nr-da)/(db-da));da=nr;}else if(db<nr){qb=mix(qb,qa,(nr-db)/(da-db));db=nr;}
+    sa=uC.xy+vec2(qa.x,-qa.y)*uF/da;sb=uC.xy+vec2(qb.x,-qb.y)*uF/db;
+    dm=(da+db)*.5;if(uMode==5&&((uCutS>.5&&dm<uCut)||(uCutS<-.5&&dm>=uCut))){gl_Position=vec4(2,2,2,1);return;}z=clamp(1.-.5*(length(aA-uE)+length(aB-uE))/(uHor*(uMode==5?1.3:1.)),0.,1.);z=z*z*(3.-2.*z);
+  }
+  if((sa.x<-20.&&sb.x<-20.)||(sa.x>uRes.x+20.&&sb.x>uRes.x+20.)||(sa.y<-20.&&sb.y<-20.)||(sa.y>uRes.y+20.&&sb.y>uRes.y+20.)){gl_Position=vec4(2,2,2,1);return;}
+  vec3 m=normalize(aA+aB);float d=dot(m,uSun),wm=(aW.x+aW.y)*.5;
+  float cl=dot(m,uLetW),hole=smoothstep(uHoleOut,uHoleIn,cl),fogMul=1.-uFog*.85*(1.-hole)*smoothstep(-.25,.25,d);
+  float alpha=0.,w=uWidth;vec3 col=uColA;
+  if(uMode==0){float dk=smoothstep(-.10,.15,d);col=mix(uColB,uColA,dk);alpha=uBaseA*mix(uNightA,1.,dk)*mix(.35,1.,sqrt(z))*wm*fogMul;w=uWidth*(wm<.90?.76:wm<1.07?.95:1.13);}
+  else if(uMode==1){float mid=clamp((d+.15)/.45,0.,1.)*(1.-clamp((d-.35)/.65,0.,1.)*.8)*sqrt(z);alpha=uBaseA*mid*wm*fogMul;w=uWidth*(wm<.90?.76:wm<1.07?.95:1.13);}
+  else if(uMode==2){float nk=1.-smoothstep(-.20,.10,d);alpha=uBaseA*nk*sqrt(z)*wm;w=uWidth*(wm<.90?.76:wm<1.07?.95:1.13);}
+  else if(uMode==3){
+    float inten=aK.y,g=aK.w,f=aF.x;
+    float head=mod(uT*(.17+inten*.30)+aK.x,1.35),along=pow(1.-f,.75);
+    float near=max(0.,1.-abs(f-head)*(4.5+g*3.6));
+    if(g>.02){float h2=mod(head+.62,1.35);near=max(near,max(0.,1.-abs(f-h2)*(4.5+g*3.6))*g);}
+    float depth=.35+.65*sqrt(z);
+    alpha=min(.55,uFade*aK.z*depth*((.20+inten*.42)*along+near*(.30+inten*.55)*along)*(1.+g*1.7));
+    w=.7+clamp(((.8+inten*.8)*(1.+near*.6)-.7)*1.6,0.,3.)/1.6;
+  }
+  else if(uMode==5){
+    /* สายอากาศ: หัวที่วิ่งไปตามลมจริง หางจางลงข้างหลัง ใกล้กล้องหนา ไกลบาง */
+    float inten=aK.y,g=aK.w,f=mix(aW.x,aW.y,aQ.x);
+    float head=mod(uT*(.30+inten*.45)+aK.x,1.7),dh=head-f;
+    float tl=dh>=0.?exp(-dh*(4.2-g*1.4)):max(0.,1.+dh*28.);
+    if(g>.02){float d2=mod(head+.8,1.7)-f;tl=max(tl,(d2>=0.?exp(-d2*4.):max(0.,1.+d2*28.))*g);}
+    float ends=smoothstep(0.,.1,f)*(1.-smoothstep(.88,1.,f));
+    float nearF=smoothstep(uNearD*.5,uNearD*1.3,dm);
+    alpha=min(.62,uFade*ends*nearF*smoothstep(0.,.3,z)*(.05+tl*(.40+inten*.35))*(1.+g*.8));
+    w=clamp(uAirK/dm*(.55+.9*aF.y)*(1.+tl*.35+g*.4),.45,3.6);
+  }
+  else{alpha=uBaseA*mix(.35,1.,sqrt(z));}
+  vec2 dd=sb-sa;float len=length(dd);
+  if(uMode==5)alpha*=1.-smoothstep(130.,280.,len);
+  if(uPersp>.5&&uMode!=5){w*=uMode==3?mix(.55,1.55,z):mix(.7,1.2,z);if(uMode==1||uMode==2)alpha*=1.-smoothstep(26.,70.,len);}
+  if(alpha<.004&&uMode!=5){gl_Position=vec4(2,2,2,1);return;}vec2 dir=len>1e-4?dd/len:vec2(1,0),nr=vec2(-dir.y,dir.x);
+  float hw=max(w*.5,.5);vH=hw;vX=aQ.y*(hw+1.);
+  vec2 P=mix(sa,sb,aQ.x)+dir*(aQ.x*2.-1.)*(uMode==3?.5:0.)+nr*vX;
+  vCol=vec4(col,alpha*min(1.,w));
+  gl_Position=vec4(P.x/uRes.x*2.-1.,1.-P.y/uRes.y*2.,0,1);
+}`,
+`#version 300 es
+precision highp float;in float vX;in float vH;in vec4 vCol;out vec4 o;
+void main(){float a=vCol.a*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(vCol.rgb*a,a);}`);
+
+/* จุด วง และแสงฟุ้ง (ดาว ต้นทาง ปลายทาง จดหมาย) */
+const SPR=prog(`#version 300 es
+layout(location=0) in vec2 aQ;layout(location=1) in vec2 aP;layout(location=2) in float aR;layout(location=3) in float aKind;layout(location=4) in vec4 aCol;
+uniform vec2 uRes;out vec2 vU;out float vR,vK;out vec4 vC;
+void main(){float e=aR+2.;vU=aQ*e;vR=aR;vK=aKind;vC=aCol;vec2 P=aP+vU;gl_Position=vec4(P.x/uRes.x*2.-1.,1.-P.y/uRes.y*2.,0,1);}`,
+`#version 300 es
+precision highp float;in vec2 vU;in float vR,vK;in vec4 vC;out vec4 o;
+void main(){float l=length(vU),a;
+  if(vK<.5)a=1.-smoothstep(vR-.6,vR+.6,l);
+  else if(vK<1.5)a=1.-smoothstep(.5,1.2,abs(l-vR));
+  else a=exp(-l*l/(vR*vR)*3.);
+  a*=vC.a;o=vec4(vC.rgb*a,a);}`);
+
+/* กระดาษจดหมายตอนซูมใกล้ ตาข่ายที่พลิ้วตามแรงลม */
+const PAP=prog(`#version 300 es
+layout(location=0) in vec2 aUV;uniform vec2 uRes,uPos,uSize;uniform float uAng,uT,uWind,uShadow,uBack;out vec2 vUV;out vec3 vN;out float vZ;
+void main(){vec2 uv=aUV;float amp=(3.+9.*uWind)*(.35+.65*uv.x);
+  float ph1=uv.x*3.1+uT*(1.6+uWind*1.6),ph2=uv.y*2.2-uT*(1.2+uWind)+uv.x*1.3;
+  float z=amp*(sin(ph1)*.6+sin(ph2)*.4);
+  float dzx=amp*(cos(ph1)*.6*3.1+cos(ph2)*.4*1.3)/uSize.x+(9.*uWind*.65*(sin(ph1)*.6+sin(ph2)*.4))/uSize.x;
+  float dzy=amp*(cos(ph2)*.4*2.2)/uSize.y;
+  vN=normalize(vec3(-dzx,-dzy,1.));vZ=z;vUV=uv;
+  vec2 p=vec2((uv.x-.5)*uSize.x+z*.22,(uv.y-.5)*uSize.y+z*.10);
+  if(uBack>.5){p.y=p.y*.58-(uv.x-.5)*z*.05;p*=1./(1.-(uv.y-.5)*.28);}
+  p*=1./(1.-z/420.);float c=cos(uAng),s=sin(uAng);p=vec2(c*p.x-s*p.y,s*p.x+c*p.y);
+  p+=uPos+uShadow*vec2(3.,6.);gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`,
+`#version 300 es
+precision highp float;in vec2 vUV;in vec3 vN;in float vZ;uniform float uAlpha,uShadow,uDark,uBack,uNightP,uWet,uWSeed;uniform vec4 uLt;out vec4 o;
+float hp(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+/* รอยหยดน้ำ: แต่ละช่องมีหยดหนึ่งหยด จะปรากฏเมื่อความเปียกถึงเกณฑ์ของหยดนั้น ข้างในหม่นลง ขอบเข้มเป็นคราบน้ำแห้ง */
+vec2 drops(vec2 uv,vec2 g,float sd,float big){vec2 q=uv*g,ci=floor(q),f=fract(q);float th=hp(ci+sd),r=(.18+.2*hp(ci+sd+3.1))*big;
+  vec2 c=.5+(vec2(hp(ci+sd+1.7),hp(ci+sd+5.3))-.5)*(1.-2.*r);vec2 dd=f-c;float l=length(dd*vec2(1.,1.+.25*sin(th*20.)));
+  float on=smoothstep(th,th+.06,uWet);float body=(1.-smoothstep(r*.82,r,l))*on,rim=(1.-smoothstep(.0,.07*big,abs(l-r*.9)))*on;return vec2(body,rim);}
+void main(){
+  if(uShadow>.5){float a=.13*uAlpha*(1.-uDark*.3);o=vec4(vec3(.05,.06,.09)*a,a);return;}
+  vec3 L=normalize(vec3(-.45,.55,.7));float sh=.80+.22*max(dot(vN,L),0.)+.12*pow(max(dot(reflect(-L,vN),vec3(0,0,1)),0.),12.);
+  vec3 paper=mix(vec3(.972,.955,.915),vec3(.80,.76,.68),uDark)*sh;
+  vec2 g=abs(fract(vUV*vec2(7.,9.))-.5);float grid=(1.-smoothstep(.0,.035,min(g.x,g.y)))*.06;
+  vec2 iu=uBack>.5?vec2(1.-vUV.x,vUV.y):vUV;
+  float ink=0.;for(int i=0;i<2;i++){float y=i==0?.38:.62;float yy=y+.012*sin(iu.x*18.+float(i)*2.);ink+=(1.-smoothstep(.004,.011,abs(iu.y-yy)))*step(.16,iu.x)*step(iu.x,.84);}
+  /* ด้านหลังกระดาษ: หมึกซึมทะลุจาง ๆ ไม่มีตาราง สีหม่นกว่าเล็กน้อย */
+  vec3 Lp=normalize(uLt.xyz+vec3(0,0,1e-4));float gold=uLt.w,lam=max(dot(vN,Lp),0.),back=max(-Lp.z,0.)*gold;
+  /* แดดเย็นส่องผ่านกระดาษจากข้างหน้า: หมึกด้านหน้าซึมให้เห็นชัดขึ้น */
+  float seep=uBack>.5?.16+.5*back:.55;
+  vec3 c=uBack>.5?paper*.95-vec3(.42,.42,.40)*min(ink,1.)*seep:paper*(1.-grid)-vec3(.42,.42,.40)*min(ink,1.)*.55;
+  vec3 warmC=mix(vec3(1.,.8,.52),vec3(1.,.74,.45),uDark);
+  c=mix(c,c*warmC*1.1,gold*(.3+.7*lam)*.75)+warmC*back*.18;
+  vec2 sd2=Lp.xy;float sl2=length(sd2);float side=sl2>.05?clamp(dot(normalize(vUV-.5),sd2/sl2),0.,1.):0.;
+  float edge0=min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
+  c+=warmC*gold*side*(1.-smoothstep(0.,.1,edge0))*.45;
+  c=mix(c,c*vec3(.62,.67,.8),uNightP*.75);
+  if(uWet>0.){vec2 a1=drops(vUV,vec2(5.,7.),uWSeed,1.),a2=drops(vUV,vec2(11.,15.),uWSeed+9.,.8);vec2 dw=max(a1,a2*.8);
+    c*=1.-.07*uWet;c=mix(c,c*vec3(.8,.82,.86),dw.x*.6);c=mix(c,c*vec3(.66,.68,.74),dw.y*.55);}
+  c*=.94+.06*smoothstep(0.,.06,edge0);
+  o=vec4(c*uAlpha,uAlpha);}`);
+
+/* เมฆ: ก้อนพองหลายวงต่อกัน ฐานเรียบ เส้นขอบดินสอ แรเงาเฉียงด้านล่าง ลอยในโลกจริง */
+const CLD=prog(`#version 300 es
+layout(location=0) in vec2 aQ;layout(location=1) in vec3 aP;layout(location=2) in vec4 aK;layout(location=3) in vec4 aT;
+uniform mat3 uM;uniform vec3 uC,uE;uniform vec2 uRes,uLetPx;uniform float uPersp,uF,uHor,uScr,uLetD;
+out vec2 vU;out float vR,vS,vA,vSh;flat out vec4 vT;
+void main(){vec2 c;float rp,fade=1.,dd=1e9;vec2 ext=vec2(aT.y*1.18+.2,aT.z*1.3+.2);
+  if(uScr>.5){c=aP.xy;rp=aK.x;}
+  else if(uPersp<.5){vec3 p=uM*aP;if(p.z<.08){gl_Position=vec4(2,2,2,1);return;}c=uC.xy+vec2(p.x,-p.y)*uC.z;rp=aK.x*uC.z;fade=smoothstep(.08,.3,p.z);}
+  else{if(dot(aP,uE)<dot(aP,aP)-.0015){gl_Position=vec4(2,2,2,1);return;}vec3 q=uM*(aP-uE);float d=-q.z;if(d<.001){gl_Position=vec4(2,2,2,1);return;}
+    dd=d;c=uC.xy+vec2(q.x,-q.y)*uF/d;rp=aK.x*uF/d;float zz=clamp(1.-length(aP-uE)/uHor,0.,1.);float ex=rp*max(aT.y,aT.z);
+    fade=smoothstep(0.,.25,zz)*(1.-smoothstep(.7*uRes.y,.95*uRes.y,ex));}
+  float ex2=rp*max(aT.y,aT.z);/* เมฆที่อยู่ระหว่างกล้องกับจดหมาย จางลงมากตรงที่ทับจดหมาย จดหมายจึงยังเห็นชัด เมฆที่อยู่หลังจดหมายจางนิดเดียว */
+  if(uScr<.5){float lk=mix(.03,.85,smoothstep(uLetD*.8,uLetD*1.1,dd));fade*=lk+(1.-lk)*smoothstep(ex2*.45,ex2*1.+40.,length(c-uLetPx));}
+  vU=aQ*ext;vR=max(rp,1.);vS=aK.y;vA=aK.z*fade;vSh=aK.w;vT=aT;
+  if(vA<.01){gl_Position=vec4(2,2,2,1);return;}
+  vec2 P=c+vU*rp;gl_Position=vec4(P.x/uRes.x*2.-1.,1.-P.y/uRes.y*2.,0,1);}`,
+`#version 300 es
+precision highp float;in vec2 vU;in float vR,vS,vA,vSh;flat in vec4 vT;uniform float uDpr,uDark,uBase,uGold,uBackL,uFlS,uTK,uUnderK;uniform vec2 uLD;uniform vec3 uInk,uFill,uFillDk,uGoldC,uFlC,uSunT,uShT,uInkSh,uUnder;out vec4 o;
+float hs(float n){return fract(sin(n)*43758.5453);}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+/* เส้นขนานสองระดับ: ระดับหยาบห่าง sp..2sp พิกเซล ระดับละเอียดแทรกกลางและจางเข้าตามขนาดเมฆบนจอ */
+float hl(float x,float sp,float lw,float vr,float k,float fr){float sL=sp*exp2(-k),a=abs(fract(x/sL)-.5)*sL*vr,h=sL*.5,b=abs(fract(x/h)-.5)*h*vr;
+  return max(1.-smoothstep(lw,lw+.6,a),(1.-smoothstep(lw,lw+.6,b))*fr);}
+/* เมฆแบบภาพร่างท้องฟ้าด้วยปากกา: ก้อนใหญ่ประกอบจากก้อนย่อย แต่ละก้อนมีด้านสว่างและด้านเงาของตัวเอง
+   เงาใช้เส้นแรเงาโค้งตามขอบก้อน เงาลึกซ้อนเส้นเฉียง พายุซ้อนไขว้ ขอบด้านแสงขาดเป็นช่วง */
+void main(){
+  int ty=int(vT.x+.5),gv=int(vT.w+.5);float ax=vT.y,ay=vT.z;vec2 u=vec2(vU.x,-vU.y),hp=gl_FragCoord.xy/uDpr;if(ty==4&&uBase<.5)ty=0;
+  if(ty==3){/* เมฆเส้นสูง: เส้นบางโค้งเป็นกลุ่ม ปลายตวัด */
+    float x=u.x/ax;if(abs(x)>1.)discard;float env=pow(max(0.,1.-x*x),1.3),a=0.;
+    for(int k=0;k<7;k++){float fk=float(k),h=hs(vS*1.3+fk*7.1);
+      float yk=(fk/6.-.5)*ay*1.3*env+ay*.35*sin(x*2.3+vS)+ay*.6*x*x*(h-.5)+.05*ay*sin(x*9.+fk*2.+vS);
+      float dpx=abs(u.y-yk)*vR,seg=step(.3,hs(floor(x*5.+fk*1.7+vS*3.))),wd=mix(.35,.8,h)*env+.2;
+      a=max(a,(1.-smoothstep(wd,wd+.7,dpx))*env*seg*(.45+.55*h));}
+    a*=.5*vA*smoothstep(5.,18.,vR);if(a<.003)discard;o=vec4(uInk*a,a);return;}
+  /* ก้อนชั้นแรกเรียงบนฐานแบน ยอดโดมเอียงไปข้างหนึ่งตาม seed แล้วก้อนชั้นสองเกาะขอบบนของก้อนกลาง ให้ยอดเป็นพุ่มซ้อนกัน */
+  int nb=ty==2?4:ty==1?7:ty==4?5:6;
+  float yb=-ay*.42,f=1e3,dm=1e3,lr=1.,inner=0.,pk=(hs(vS*7.7)-.5)*(ty==1?.9:.6);vec2 lc=vec2(0);
+  /* ก้อนชั้นแรก: ขนาดไล่ตามโปรไฟล์โดม ก้อนกลางใหญ่ ก้อนริมเล็กและต่ำ วางต่อกันซ้อนกันราวครึ่งก้อน */
+  vec3 LB[8];float rmax=ay*(ty==1?.34:ty==2?.5:ty==4?(gv==1?.34:gv==2?.33:gv==5?.37:.42):.46),px=0.,lo0=0.,hi0=0.;
+  for(int i=0;i<8;i++){if(i>=nb)break;float fi=float(i),h2=hs(vS*2.9+fi*5.3);
+    float t=(fi+.5)/float(nb)*2.-1.,pr=max(.12,1.-(t-pk)*(t-pk)*1.1);float r=rmax*(.38+.62*pr)*(.82+.36*h2);
+    if(i>0)px+=(LB[i-1].z+r)*(ty==1?.62:.56);LB[i]=vec3(px,pr,r);if(i==0)lo0=px-r;hi0=px+r;}
+  float sx=min(1.,ax*1.72/max(hi0-lo0,1e-3)),mx=(lo0+hi0)*.5;
+  for(int i=0;i<8;i++){if(i>=nb)break;float fi=float(i),h3=hs(vS*4.1+fi*1.9),pr=LB[i].y,r=LB[i].z;
+    float x=(LB[i].x-mx)*sx,top=ty==1?ay*.12:ty==4?ay*.18:ty==2?ay*.3:ay*.5;
+    vec2 c=vec2(x,yb+r*.62+top*pow(pr,1.6)*(.7+.3*h3));LB[i]=vec3(c,r);
+    float di=length(u-c)-r;f=smin(f,di,.1*ay);if(di<dm){dm=di;lc=c;lr=r;}}
+  /* ชั้นสอง: พุ่มเล็กเกาะขอบบนของก้อน ยอดจึงเป็นลอนซ้อน ก้อนกลางได้ 3 พุ่ม ริมได้ 1 */
+  for(int i=0;i<8;i++){if(i>=nb)break;vec3 B=LB[i];float fi=float(i),hi=B.y-yb;
+    int kn=ty==1?1:(B.z>rmax*.8?3:B.z>rmax*.6?2:1);
+    for(int k=0;k<3;k++){if(k>=kn)break;float fk=float(k),h=hs(vS*3.3+fi*2.7+fk*1.3),h4=hs(vS*6.1+fi*4.3+fk*2.9);
+      float an=kn==1?mix(1.2,1.9,h):mix(.55,2.55,(fk+.2+.6*h)/float(kn)),rs=B.z*(ty==1?.42:.34+.18*h4);
+      vec2 cs=B.xy+vec2(cos(an),sin(an))*B.z*(.7+.12*h4);float ds=length(u-cs)-rs;
+      f=smin(f,ds,.045*ay);if(ds<dm){dm=ds;lc=cs;lr=rs;}
+      /* เส้นขอบบนของก้อนใหญ่ที่ตัดผ่านพุ่มด้านหลัง เส้นขาดเป็นช่วง */
+      vec2 lo=(u-B.xy)/B.z;float ar=(1.-smoothstep(.3,1.,abs((length(u-B.xy)-B.z)*vR)))*step(ds,0.)*smoothstep(-.1,.4,lo.y);
+      inner=max(inner,ar*step(.22,hs(floor(atan(lo.y,lo.x)*3.)+vS+fi)));}}
+  /* ก้อนชั้นแรกที่อยู่ต่ำกว่าซ้อนหน้าก้อนข้าง ๆ: เห็นขอบบนเป็นเส้นโค้งในตัวเมฆ */
+  for(int i=0;i<8;i++){if(i>=nb)break;vec3 B=LB[i];vec2 lo=(u-B.xy)/B.z;
+    inner=max(inner,(1.-smoothstep(.3,1.,abs((length(u-B.xy)-B.z)*vR)))*smoothstep(.05,.5,lo.y)*step(.45,hs(floor(atan(lo.y,lo.x)*2.5)+vS*1.3+float(i))));}
+  /* เมฆก้อนตั้ง: เสาก้อนซ้อนขึ้นไป เมฆยักษ์มี 5 แบบให้รูปทรงไม่ซ้ำ
+     1 หอสูงเสาเดียว 2 ทั่งตีเหล็ก ยอดแผ่ตามลม 3 สองยอดสูงต่ำ 4 ทิวเขาเมฆกว้าง หลายโดม 5 เสาเอนตามลม ยอดพลิ้ว */
+  if(ty==4){float sd=hs(vS*9.1)<.5?-1.:1.;
+    vec4 CO[3];int nc=1;CO[0]=vec4(ax*(.04+.2*(hs(vS*5.7)-.5)),ax*.03,4.,1.);
+    if(gv==1){CO[0].w=1.08;}else if(gv==2){CO[0].w=.8;}
+    else if(gv==3){nc=2;CO[0]=vec4(-sd*ax*.3,-sd*ax*.03,4.,.82);CO[1]=vec4(sd*ax*.36,sd*ax*.05,2.,.7);}
+    else if(gv==4){nc=3;CO[0]=vec4(-ax*.5,-ax*.06,1.,.72);CO[1]=vec4(ax*(.04+.12*(hs(vS*3.3)-.5)),0.,3.,.86);CO[2]=vec4(ax*.52,ax*.04,2.,.72);CO[1].w=1.;}
+    else if(gv==5){CO[0]=vec4(-sd*ax*.26,sd*ax*.13,4.,.9);}
+    for(int m=0;m<3;m++){if(m>=nc)break;float fm=float(m);
+    for(int j=0;j<4;j++){if(float(j)>=CO[m].z)break;float fj=float(j),h=hs(vS*5.7+fj*2.3+fm*7.7),tp=gv==5&&j==3?.75:1.;
+      float st=gv==1?.32:gv==2?.25:.28;vec2 c=vec2(CO[m].x+CO[m].y*fj*(gv==5?1.+.18*fj:1.)+ax*.06*sin(fj*1.7+vS+fm),yb+ay*(.4+st*fj));float r=ay*(.37-.05*fj)*(.85+.3*h)*CO[m].w*tp;
+      float di=length(u-c)-r;f=smin(f,di,.08*ay);if(di<dm){dm=di;lc=c;lr=r;}
+      for(int k=0;k<2;k++){float fk=float(k),hk=hs(vS*8.3+fj*3.7+fk*5.1+fm*2.9),an=fk<.5?mix(.15,.7,hk):mix(2.4,2.95,hk);
+        vec2 cs=c+vec2(cos(an),sin(an))*r*.8;float rs=r*(.4+.15*hk),ds=length(u-cs)-rs;f=smin(f,ds,.05*ay);if(ds<dm){dm=ds;lc=cs;lr=rs;}}
+      vec2 lo=(u-c)/r;inner=max(inner,(1.-smoothstep(.3,1.,abs(di*vR)))*smoothstep(-.15,.35,lo.y)*step(.3,hs(floor(atan(lo.y,lo.x)*3.)+vS+fj+fm)));}}
+    if(gv==2){/* ทั่ง: แผ่นแบนกว้างบนยอด ยื่นไปข้างหนึ่งตามลม ใต้ทั่งเรียบ ขอบบนเป็นลอนเตี้ย */
+      for(int k=0;k<7;k++){float fk=float(k),hk=hs(vS*4.4+fk*3.1),x=CO[0].x+sd*ax*(-.36+.2*fk),r=ay*(.23-.014*fk)*(.85+.3*hk);
+        vec2 c=vec2(x,yb+ay*(1.16+.05*hk-.025*fk)),w=(u-c)/vec2(1.,.5);float di=(length(w)-r)*.5;f=smin(f,di,.06*ay);if(di<dm){dm=di;lc=c;lr=r*.6;}
+        inner=max(inner,(1.-smoothstep(.3,1.,abs(di*vR)))*step(.5,hk)*smoothstep(0.,.2,(u.y-c.y)/r));}}
+    }
+  if(uBase>.5||ty==1)f=max(f,(yb-u.y)+.012*ay*sin(u.x*7.+vS));
+  f+=.015*ay*sin(u.x*13.+vS)*sin(u.y*11.-vS*1.3);
+  float fp=f*vR;if(fp>2.5)discard;
+  /* ตัวเมฆทึบเหมือนกระดาษ ขอบนุ่มราว 1.5 พิกเซล */
+  float inside=clamp(.5-fp/1.6,0.,1.);
+  vec2 lo=(u-lc)/lr,L=uLD;
+  float sl=clamp(.5-.65*dot(lo,L),0.,1.),sg=clamp((ay*.3-u.y)/(ay*.75),0.,1.);
+  float sh=clamp(sl*.72+sg*.5+vSh*.35-.12,0.,1.),det=smoothstep(10.,36.,vR*ay);
+  /* แรเงา: เส้นเลียบขอบล่างของก้อนย่อย 3 เส้น เส้นเฉียงในเงา ไขว้ซ้อนในเงาลึก */
+  float e=-dm*vR,sp=mix(3.9,2.9,sh),lw=mix(.3,.42,sh);
+  float hv=abs(fract(e/sp)-.5)*sp,hA=(1.-smoothstep(lw,lw+.55,hv))*smoothstep(.36,.66,sh)*(1.-smoothstep(sp*2.2,sp*3.6,e))*step(.9,e);
+  /* เส้นเฉียงผูกกับตัวเมฆ ไม่ผูกกับจอ: ซูมแล้วเส้นยืดหดไปกับก้อน เส้นใหม่ค่อย ๆ จางเข้ามาตรงกลางระหว่างเส้นเดิม เมฆจึงไม่ดูเหมือนวาดใหม่ */
+  float sp2=mix(4.4,3.1,max(sh,vSh)),lv=log2(vR),kq=floor(lv),fq=fract(lv);vec2 q=vec2(u.x,-u.y);
+  float wv=sin(q.y*7.+vS)*.02,xb=q.x*.5+q.y*.866+wv,xc=q.x*.866-q.y*.5;
+  float hB=hl(xb,sp2,lw,vR,kq,fq)*smoothstep(.36,.62,sh+.1*hs(floor(xc*5.)+vS));
+  float hC=hl(xc,sp2,lw,vR,kq,fq)*smoothstep(.66,.9,sh+.15*vSh);
+  vec2 rc=u-vec2(0.,yb*.3);float th=atan(rc.y,rc.x),wob=smoothstep(.1,.8,.5+.5*sin(th*6.+vS*3.)*sin(th*3.7-vS));
+  float lit=clamp(dot(normalize(rc+1e-4),L),0.,1.);
+  float edge=(1.-smoothstep(.45,1.3,abs(fp)))*mix(1.,.25+.75*wob,lit)*mix(.7,1.,sh);
+  float inn=inner*step(fp,-1.5)*det*(.45+.35*sh);
+  float hatch=max(hA*.6,max(hB*.48,hC*.4))*det*inside;
+  float ia=max(edge*.66,max(hatch,inn*.55));
+  /* ตัวเมฆทึบ มุมตามหลังทึบเกือบเต็ม มุมบนยังเห็นแผนที่ใต้เมฆจาง ๆ ใต้ก้อนเข้มกว่ายอด */
+  float fa=inside*mix(.86,.97,uBase);
+  vec3 fc=mix(uFill,uFillDk,clamp(sh*.8+vSh*.3-.08,0.,1.));
+  /* แสงทอง: ด้านที่หันหาดวงอาทิตย์อุ่นขึ้น ขอบด้านนั้นเรืองเป็นเส้นทอง ด้านเงาเย็นอมม่วง
+     ดวงอาทิตย์อยู่หลังเมฆ: ขอบสว่างรอบก้อน (ขอบเงิน) */
+  float band=smoothstep(-7.,-1.2,fp)*(1.-smoothstep(-1.2,.6,fp));
+  /* สีตามแสงจริง: ด้านโดนแดดเป็นสีของแดดเวลานั้น ด้านเงาเป็นสีฟ้าอมม่วงของท้องฟ้า เส้นแรเงาในเงาเปลี่ยนเป็นหมึกโทนเย็น
+     แดดใกล้ขอบฟ้า: ใต้ฐานเมฆได้แสงจากข้างล่าง ติดสีส้มชมพู */
+  fc=mix(fc,fc*uSunT,uTK*(1.-sh));fc=mix(fc,fc*uShT,uTK*sh*.6);
+  float und=(1.-smoothstep(yb,yb+ay*.38,u.y))*inside;fc=mix(fc,uUnder,und*uUnderK*(1.-.4*vSh));
+  float gl2=band*uGold*smoothstep(.15,.85,lit)*(1.-vSh*.5)+band*uBackL*(.55+.45*lit);
+  fc=mix(fc,uGoldC,clamp(gl2,0.,1.)*.85);
+  /* ฟ้าแลบในเมฆ: แสงวาบจากจุดหนึ่งข้างในก้อน เนื้อเมฆรอบ ๆ สว่างขึ้น เส้นแรเงาจางลงเพราะเงาหายไปชั่วขณะ
+     ความแรงฝากมาในส่วนทศนิยมของช่องรูปทรง (0..0.4) */
+  float flv=clamp((vT.w-float(gv))/.4,0.,1.);
+  if(flv>.01){vec2 gc=vec2((hs(vS*3.7+uFlS)-.5)*ax*.9,yb+ay*(.22+.4*hs(vS*1.9+uFlS))),dq=(u-gc)/vec2(ax*.42+.15,ay*.42);
+    float g=clamp(flv*(exp(-dot(dq,dq)*1.4)+.22),0.,1.);fc=mix(fc,uFlC,g*.92);ia*=1.-g*.7;}
+  vec3 ik=mix(uInk,uInkSh,clamp(sh*1.3-.1,0.,1.)*clamp(uTK*1.1,0.,1.));
+  vec3 col=ik*ia+fc*fa*(1.-ia);float a=ia+fa*(1.-ia);
+  a*=vA;col*=vA;o=vec4(col,a);}`);
+
+/* เส้นบนจอ (ฝน) */
+const LIN=prog(`#version 300 es
+layout(location=0) in vec2 aQ;layout(location=1) in vec4 aL;layout(location=2) in vec2 aV;
+uniform vec2 uRes;out float vX,vH,vA;
+void main(){vec2 sa=aL.xy,sb=aL.zw,dd=sb-sa;float len=length(dd);vec2 dir=len>1e-4?dd/len:vec2(0,1),nr=vec2(-dir.y,dir.x);
+  float hw=max(aV.y*.5,.5);vH=hw;vX=aQ.y*(hw+1.);vA=aV.x*min(1.,aV.y);
+  vec2 P=mix(sa,sb,aQ.x)+nr*vX;gl_Position=vec4(P.x/uRes.x*2.-1.,1.-P.y/uRes.y*2.,0,1);}`,
+`#version 300 es
+precision highp float;in float vX,vH,vA;uniform vec3 uCol;out vec4 o;
+void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`);
+
+/* ข้างในเมฆ: จอเป็นเนื้อกระดาษ หมอกลอยผ่าน เส้นดินสอวิ่งออกจากกลางจอบอกความเร็ว ตอนออกเปิดเป็นรูกว้างขึ้นที่ขอบขาดเป็นริ้ว */
+const FOG=prog(`#version 300 es
+layout(location=0) in vec2 aQ;void main(){gl_Position=vec4(aQ*2.-1.,0,1);}`,
+`#version 300 es
+precision highp float;uniform vec2 uRes,uCtr;uniform float uDpr,uIn,uOpen,uT,uDark;uniform vec3 uFill,uFillDk,uInk;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return vn(p)*.55+vn(p*2.1+3.7)*.28+vn(p*4.3+9.1)*.17;}
+void main(){vec2 px=vec2(gl_FragCoord.x,uRes.y*uDpr-gl_FragCoord.y)/uDpr,d=px-uCtr;float r=length(d),diag=length(uRes);
+  float th=atan(d.y,d.x),rn=r/diag;
+  /* หมอกที่ไหลออกจากกลางจอ เหมือนพุ่งไปข้างหน้า */
+  float z=fract(uT*.55),m1=fbm(vec2(th*2.2,log(rn+.02)*3.-uT*1.6)),m2=fbm(px/90.+vec2(uT*.3,-uT*.2));
+  float mist=clamp(.55+.6*(m1-.5)+.35*(m2-.5),0.,1.);
+  vec3 col=mix(uFill,uFillDk,mist*.55);
+  /* เส้นความเร็ว: ขีดดินสอสั้น ๆ ตามแนวรัศมี วิ่งออกไปขอบจอ */
+  float ang=th*40./6.2832,ai=floor(ang),af=fract(ang)-.5,sid=h(vec2(ai,7.));
+  float pos=fract(log(rn+.03)*1.7-uT*(1.1+sid)+sid),len=.18+.2*h(vec2(ai,3.));
+  float ln=(1.-smoothstep(.04,.12,abs(af)*r*.06))*smoothstep(0.,.05,pos)*(1.-smoothstep(len-.06,len,pos))*step(.45,sid)*smoothstep(.06,.25,rn);
+  float ink=ln*.35;
+  float grain=(h(floor(px*uDpr))-.5)*.05;
+  /* ตอนออก: เมฆบางลงเป็นริ้วและก้อนหมอกที่ไหลผ่านออกไปข้าง ๆ ตรงหน้า (ที่จดหมายอยู่) บางก่อน ขอบจอหนาสุด ไม่มีวงรู */
+  float cz=smoothstep(.02,.2,rn),dn=mix(.22,.5*fbm(vec2(th*2.4,log(rn+.03)*2.2-uT*1.25)),cz)+.42*fbm(px/150.+vec2(uT*.22,-uT*.35))+.5*smoothstep(0.,.6,rn)-.25;
+  float thr=uOpen*1.5-.15,keep=uOpen>0.?smoothstep(thr-.17,thr+.17,dn):1.;
+  float a=uIn*keep*(.9+.1*mist);
+  vec3 c=mix(col,uInk,ink*keep)+grain;
+  /* ขอบริ้วหมอกมีเส้นดินสอจาง ๆ เหมือนขอบเมฆ */
+  float rim=uOpen>0.?(1.-smoothstep(.0,.03,abs(dn-thr-.1)))*.13*uIn*(1.-uOpen):0.;
+  c=mix(c,uInk,rim);a=max(a,rim);
+  o=vec4(c*a,a);}`);
+
+/* buffers */
+const quadBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
+const segQ=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,segQ);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,-1,1,-1,0,1,1,1]),gl.STATIC_DRAW);
+const sprQ=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sprQ);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+function surfVAO(){const v=gl.createVertexArray();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);return v;}
+function segVAO(data,usage){const v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);
+  gl.bindBuffer(gl.ARRAY_BUFFER,segQ);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,usage||gl.STATIC_DRAW);
+  const S=56;[[1,3,0],[2,3,12],[3,2,24],[4,4,32],[5,2,48]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,S,o);gl.vertexAttribDivisor(l,1);});
+  gl.bindVertexArray(null);return {vao:v,buf:b,count:data.length/14};}
+function sprVAO(){const v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);
+  gl.bindBuffer(gl.ARRAY_BUFFER,sprQ);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);const S=32;[[1,2,0],[2,1,8],[3,1,12],[4,4,16]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,S,o);gl.vertexAttribDivisor(l,1);});
+  gl.bindVertexArray(null);return {vao:v,buf:b};}
+const surf=surfVAO(),coast=segVAO(COAST),hatch=segVAO(HATCH),spr=sprVAO();
+function instVAO(q,layout,stride){const v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);
+  gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);layout.forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,stride,o);gl.vertexAttribDivisor(l,1);});
+  gl.bindVertexArray(null);return {vao:v,buf:b};}
+const streamA=segVAO(new Float32Array(14),gl.DYNAMIC_DRAW),streamB=segVAO(new Float32Array(14),gl.DYNAMIC_DRAW);
+const trail=segVAO(new Float32Array(14*400),gl.DYNAMIC_DRAW);
+const paper=(function(){const NX=12,NY=16,vs=[],ix=[];for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++)vs.push(i/NX,j/NY);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i;ix.push(a,a+1,a+NX+1,a+1,a+NX+2,a+NX+1);}
+  const v=gl.createVertexArray();gl.bindVertexArray(v);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vs),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);const e=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);return {vao:v,n:ix.length};})();
+const cld=instVAO(sprQ,[[1,3,0],[2,4,12],[3,4,28]],44),lin=instVAO(segQ,[[1,4,0],[2,2,16]],24);
+function setStream(s,built){gl.bindBuffer(gl.ARRAY_BUFFER,s.buf);gl.bufferData(gl.ARRAY_BUFFER,built.data,gl.DYNAMIC_DRAW);s.count=built.count;}
+
+/* ---------- ธีม ---------- */
+const mq=matchMedia('(prefers-color-scheme: dark)');let dark=mq.matches,themeLock=false;
+function applyTheme(){document.body.classList.toggle('dark',dark);}
+applyTheme();mq.addEventListener&&mq.addEventListener('change',e=>{if(!themeLock){dark=e.matches;applyTheme();}});
+document.getElementById('bTheme').onclick=()=>{themeLock=true;dark=!dark;applyTheme();};
+const hex=s=>[parseInt(s.slice(1,3),16)/255,parseInt(s.slice(3,5),16)/255,parseInt(s.slice(5,7),16)/255];
+function skin(){return dark?{
+  paper:[.16,.18,.23],night:[18/255,21/255,32/255],nightA:.72,fog:.18,atmo:[198/255,161/255,102/255],rimA:.42,
+  dayInk:[84/255,90/255,104/255],nightCoast:[118/255,123/255,131/255],coastA:.62,coastNight:.55,
+  hatchDay:[40/255,45/255,56/255],hatchNight:[182/255,192/255,204/255],trail:[210/255,168/255,96/255],
+  halo:[247/255,245/255,239/255],dotDark:[40/255,44/255,54/255],gold:[210/255,168/255,96/255],goldHalo:[198/255,154/255,84/255]}
+ :{paper:[.918,.914,.886],night:[62/255,72/255,96/255],nightA:.62,fog:.44,atmo:[198/255,165/255,113/255],rimA:.30,
+  dayInk:[84/255,90/255,104/255],nightCoast:[222/255,232/255,248/255],coastA:.62,coastNight:.65,
+  hatchDay:[40/255,45/255,56/255],hatchNight:[182/255,192/255,204/255],trail:[150/255,128/255,90/255],
+  halo:[247/255,245/255,239/255],dotDark:[40/255,44/255,54/255],gold:[210/255,168/255,96/255],goldHalo:[198/255,154/255,84/255]};}
+
+/* ---------- กล้อง ---------- */
+let W=0,H=0,DPR=1,RS=2,QL=1;
+/* RS = ความละเอียดที่วาดจริง (เพดาน 2 เท่า) QL = จำนวนเส้นลม เมฆ ฝน ทั้งสองลดเองเมื่อเครื่องวาดไม่ทัน */
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,RS);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);gl.viewport(0,0,cv.width,cv.height);}
+addEventListener('resize',resize);resize();
+const MOBILE=(matchMedia('(pointer: coarse)').matches||Math.min(innerWidth,innerHeight)<700);
+const QS=new URLSearchParams(location.search);
+let VIEW=QS.get('view')==='top'?'top':'chase';
+const HOME={lat:16,lng:102,zoom:1};
+const cam={lat:HOME.lat,lng:HOME.lng,zoom:1},tgt={...HOME};let close=false,follow=false;
+function viewMat(){const L=cam.lng*RAD,t=cam.lat*RAD,cl=Math.cos(L),sl=Math.sin(L),ct=Math.cos(t),st=Math.sin(t);
+  /* view = Rx(lat) · Ry(-lng); GL เก็บแบบคอลัมน์ */
+  const r0=[cl,0,-sl],r1=[-st*sl,ct,-st*cl],r2=[ct*sl,st,ct*cl];
+  return {rows:[r0,r1,r2],gl:new Float32Array([r0[0],r1[0],r2[0],r0[1],r1[1],r2[1],r0[2],r1[2],r2[2]])};}
+const mul=(R,v)=>[R[0][0]*v[0]+R[0][1]*v[1]+R[0][2]*v[2],R[1][0]*v[0]+R[1][1]*v[1]+R[1][2]*v[2],R[2][0]*v[0]+R[2][1]*v[1]+R[2][2]*v[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const nrm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const eastV=(lat,lng)=>{const o=lng*RAD;return [Math.cos(o),0,-Math.sin(o)];},northV=(lat,lng)=>{const a=lat*RAD,o=lng*RAD;return [-Math.sin(a)*Math.sin(o),Math.cos(a),-Math.sin(a)*Math.cos(o)];};
+
+/* มุมตามหลัง: กล้องต่ำอยู่ข้างหลังจดหมาย มองไปตามทางข้างหน้า
+   จดหมายอยู่ราว 62% ของจอ ขอบโลกโค้งอยู่ราว 22% จากบน */
+const CH={ok:false,yaw:0,k:1,hdgS:null};
+function chaseD(){return clamp(FIELD.hx*.75,60,900)*CH.k;}
+function chaseCam(prog,dt){
+  const lp=posAt(prog),L=toXYZ(lp.lat,lp.lng);
+  let p0=lp,p1=posAt(Math.min(1,prog+.07));if(prog>.93){p0=posAt(prog-.07);p1=lp;}
+  let hb=gcDist(p0,p1)>.5?bearing(p0,p1):bearing(A,Bp);hb+=CH.yaw*DEG;
+  if(CH.hdgS===null||dt<0)CH.hdgS=hb;else{const d=((hb-CH.hdgS+540)%360)-180;CH.hdgS=(CH.hdgS+d*(1-Math.exp(-dt*1.4))+360)%360;}
+  const hdg=CH.hdgS,Dk=chaseD(),D=Dk/ER,F=H*.5/Math.tan(28*RAD);
+  const gap=Math.atan(.20*H/F)+Math.atan(.14*H/F);let al=.6;
+  for(let i=0;i<10;i++){const a=D*Math.sin(al);al=Math.acos(1/(1+a))+gap;}
+  al=Math.min(al,1.25);const a=D*Math.sin(al),b=D*Math.cos(al);
+  const h=nrm(add(scl(eastV(lp.lat,lp.lng),Math.sin(hdg*RAD)),scl(northV(lp.lat,lp.lng),Math.cos(hdg*RAD))));
+  const E=sub(scl(L,1+a),scl(h,b)),Ue=nrm(E),hc=nrm(sub(h,scl(Ue,dot3(h,Ue))));
+  const toL=nrm(sub(L,E)),thL=Math.asin(clamp(-dot3(toL,Ue),-1,1)),th=thL-Math.atan(.14*H/F);
+  const fwd=nrm(sub(scl(hc,Math.cos(th)),scl(Ue,Math.sin(th)))),right=nrm(cross(fwd,Ue)),upv=cross(right,fwd),back=scl(fwd,-1);
+  const rows=[right,upv,back],EE=dot3(E,E),hor=Math.sqrt(EE-1);
+  const aKm=a*ER,botAng=th+Math.atan(.5*H/F),gNear=Math.max(aKm*.2,aKm/Math.tan(Math.max(.05,botAng)));
+  Object.assign(CH,{ok:true,E,rows,F,hor,hdg,L,right,fwd,aKm,bKm:b*ER,up:upv,gNear,gFar:Math.max(gNear*4,hor*ER*.8),halfTan:W*.5/F,
+    foot:{lat:Math.asin(clamp(Ue[1],-1,1))*DEG,lng:Math.atan2(Ue[0],Ue[2])*DEG},
+    gl:new Float32Array([rows[0][0],rows[1][0],rows[2][0],rows[0][1],rows[1][1],rows[2][1],rows[0][2],rows[1][2],rows[2][2]])});
+}
+
+/* ---------- สัมผัส ---------- */
+const ptrs=new Map();let pinch0=null,gestDirty=false;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.zoom,k:CH.k};}});
+cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(VIEW==='chase'){
+    if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()];CH.k=clamp(pinch0.k*pinch0.d/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),.5,2.2);}
+    else CH.yaw=clamp(CH.yaw-dx*.006,-1.3,1.3);
+    gestDirty=true;return;}
+  if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()];cam.zoom=clamp(pinch0.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch0.d,1,Math.max(22,fitZ*3));}
+  else{const R=Rnow();cam.lng-=dx/R*DEG;cam.lat=clamp(cam.lat+dy/R*DEG,-80,80);}
+  tgt.lat=cam.lat;tgt.lng=cam.lng;tgt.zoom=cam.zoom;follow=false;});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=null;if(!ptrs.size&&gestDirty){gestDirty=false;bucket=-1;}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+let wheelT=0;
+cv.addEventListener('wheel',e=>{e.preventDefault();
+  if(VIEW==='chase'){CH.k=clamp(CH.k*Math.exp(e.deltaY*.0015),.5,2.2);clearTimeout(wheelT);wheelT=setTimeout(()=>{bucket=-1;},250);return;}
+  cam.zoom=clamp(cam.zoom*Math.exp(-e.deltaY*.0015),1,Math.max(22,fitZ*3));tgt.zoom=cam.zoom;},{passive:false});
+const bClose=document.getElementById('bClose');
+bClose.onclick=()=>{close=!close;bClose.classList.toggle('on',close);follow=close;if(!close){Object.assign(tgt,HOME);}else tgt.zoom=Math.min(ZMAX*3,fitZ*3);};
+function Rnow(){return Math.min(W,H)*.32*cam.zoom;}
+const ZMAX=60;let fitZ=1;
+function fitBox(){const hb=document.getElementById('tms').getBoundingClientRect().bottom,ct=document.querySelector('.cap').getBoundingClientRect().top,CY=H*.5;
+  return Math.max(120,Math.min(W,2*Math.min(CY-hb,ct-CY)));}
+function frameRoute(intro){
+  const th=PATH.span/ER,chord=2*Math.sin(th/2),R0=Math.min(W,H)*.32;
+  fitZ=clamp(.39*fitBox()/(chord*R0),1,ZMAX);
+  const kmPx=ER/(R0*fitZ),mid=slerpLL(A,Bp,.5);
+  FIELD={mid,hx:Math.min(6000,W/2*kmPx*1.12),hy:Math.min(6000,H/2*kmPx*1.02)};
+  HOME.lat=mid.lat;HOME.lng=mid.lng;HOME.zoom=fitZ;close=false;follow=false;bClose.classList.remove('on');
+  if(intro){cam.lat=mid.lat-6;cam.lng=mid.lng+8;cam.zoom=1;T=0;CH.hdgS=null;CH.yaw=0;CH.k=1;}
+  Object.assign(tgt,HOME);bucket=-1;
+  document.querySelectorAll('#routes button').forEach(b=>b.classList.toggle('on',b.dataset.k===routeKey));
+}
+function syncUrl(){history.replaceState(null,'','?to='+routeKey+'&view='+VIEW+'&wx='+WX+(TM!=='real'?'&time='+TM:''));}
+const rt=document.getElementById('routes');
+for(const k of ['cnx','hh','ccs']){const b=document.createElement('button');b.textContent=ROUTES[k].name+' '+Math.round(gcDist(A,ROUTES[k]))+' กม.';b.dataset.k=k;
+  b.onclick=()=>{setRoute(k);buildLegs();fixTime();frameRoute(true);buildClouds();syncUrl();WET.mm=0;};rt.appendChild(b);}
+const opts=document.getElementById('opts');
+function syncOpts(){opts.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));opts.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('on',b.dataset.w===WX));
+  document.querySelectorAll('#tms [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===TM));
+  bClose.style.display=VIEW==='chase'?'none':'';}
+opts.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(b.dataset.v===VIEW)return;cv.style.opacity=0;
+  setTimeout(()=>{VIEW=b.dataset.v;CH.hdgS=null;bucket=-1;buildClouds();syncOpts();syncUrl();cv.style.opacity=1;},230);});
+opts.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{WX=b.dataset.w;buildLegs();buildClouds();syncOpts();syncUrl();WET.mm=0;});
+document.querySelectorAll('#tms [data-t]').forEach(b=>b.onclick=()=>{TM=b.dataset.t;fixTime();syncOpts();syncUrl();});
+
+/* ---------- เมฆ: ตำแหน่งในโลกจริง หนาแน่นตามช่วงอากาศที่ใกล้ที่สุด ---------- */
+let CLOUDS=[];
+function progOf(p){const d=gcDist(A,p),ang=(bearing(A,p)-bearing(A,Bp))*RAD;return clamp(d*Math.cos(ang)/Math.max(1,PATH.dist),0,1);}
+/* ชนิดเมฆ: 0 กองสูง 1 แผ่นยาว 2 ก้อนเล็ก 3 เส้นสูงบาง 4 ก้อนพายุทั่งตีเหล็ก
+   ขนาดสุ่มแบบลอการิทึม ใกล้ไกลจึงต่างกันมาก [r ต่ำ r สูง ax ต่ำ ax สูง ay ต่ำ ay สูง] */
+const CDIM=[[.035,.11,1.0,1.5,.8,1.15],[.04,.09,2.4,3.8,.42,.6],[.018,.05,.85,1.3,.55,.75],[.06,.14,2.0,3.4,.28,.45],[.08,.13,1.05,1.35,1.45,1.85]];
+function buildClouds(){
+  CLOUDS=[];if(VIEW!=='chase')return;/* มุมบนไม่มีเมฆ เห็นลูกโลกกับลมเต็ม ๆ */let sd=routeKey.charCodeAt(0)*977+(WX==='storm'?4:WX==='heavy'?3:WX==='drizzle'?2:1)*131+(VIEW==='chase'?7:0);
+  const R=()=>{sd=(Math.imul(sd,1664525)+1013904223)>>>0;return sd/4294967296;};
+  /* ชุดเมฆผูกกับเส้นทาง ไม่ผูกกับระยะซูม: ซูมเข้าออกก็เป็นเมฆชุดเดิม ตำแหน่งเดิม แค่ใกล้ไกลตามกล้อง */
+  const chase=VIEW==='chase',D=chase?chaseD()/CH.k:FIELD.hx,cap=chase?(MOBILE?30:46):0,brg=bearing(A,Bp),dist=PATH.dist;
+  const aheadU=1+3.2*D/Math.max(1,dist),behindU=-.6*D/Math.max(1,dist);
+  /* ฐานเมฆ: ตามฟิสิกส์ เมฆฝนลอยอยู่ชั้นบน ฐานสูงกว่าระดับที่จดหมายบิน เห็นช่องว่างใต้ก้อนเมฆ
+     จดหมายจึงบินลอดใต้ฐานเมฆ ฝนตกลงมาจากฐานเมฆถึงพื้นและโดนจดหมายจากข้างบน ไม่ได้เปียกเพราะเข้าไปในเมฆ */
+  const hb=i=>D*(.07+.07*(Math.sin(i*12.9898+7.1)*43758.5453%1+1)%1);
+  /* เมฆยักษ์ตั้งตระหง่านไกล ๆ สองข้างทางเหมือนภูเขา ห่างจากเส้นทางพอที่จะไม่ลอยมาบังจดหมาย บินเข้าใกล้ก็เลื่อนออกข้างจอ */
+  const NG=MOBILE?4:6,gU=1+3.2*D/Math.max(1,dist),GV=[1,2,3,4,5].sort(()=>R()-.5);/* เมฆยักษ์แต่ละก้อนได้รูปทรงคนละแบบ: [แบบ, กว้างต่ำสุด-สูงสุด, สูงต่ำสุด-สูงสุด, ขนาด] */const GDIM={1:[1.05,1.35,1.6,1.95,1],2:[1.5,1.7,1.7,1.9,1.05],3:[1.5,1.8,1.5,1.8,1],4:[2.0,2.4,1.05,1.25,1.1],5:[1.4,1.6,1.6,1.9,.95]};for(let g=0;g<NG;g++){const gv=GV[g%5],gd=GDIM[gv],r=D*(.4+.16*R())*gd[4]*(WX==='clear'?.85:1),ax=gd[0]+(gd[1]-gd[0])*R(),ay=gd[2]+(gd[3]-gd[2])*R();const u=gU*(g+.2+.6*R())/NG,side=g%2?1:-1,off=side*(r*ax*.9+D*(.1+.3*R()));
+    let p=u>1?destPoint(Bp.lat,Bp.lng,brg,(u-1)*dist):posAt(u);p=destPoint(p.lat,p.lng,brg+(off>0?90:-90),Math.abs(off));const uc=clamp(u,0,1),lg=legAt(uc),w=windLL(p.lat,p.lng,SLOT0+uc*SPAN_S);
+    
+    CLOUDS.push({i:CLOUDS.length,p,r,seed:R()*50,type:4,ax,ay,lay:1,giant:1,gv,dens:.92,shade:lg.pre>=2.5?.65+.25*R():lg.pre>=.15?.35+.2*R():.12+.12*R(),
+      alt:hb(g)+r*ay*.5,base:hb(g),storm:lg.wc>=95?1:0,mm:lg.pre,we:w.e,wn:w.n});}
+  const pick=lg=>{const x=R();
+    if(lg.pre>=2.5)return x<.3?4:x<.6?0:x<.85?1:2;
+    if(lg.pre>=.15)return x<.38?1:x<.72?0:x<.9?2:3;
+    return WX==='clear'?(x<.5?2:x<.72?0:3):(x<.4?2:x<.65?0:x<.8?1:3);};
+  for(let t=0;t<cap*1.7&&CLOUDS.length<cap+NG;t++){
+    let p,pr;
+    if(chase){const u=behindU+(aheadU-behindU)*R(),off=(R()*2-1)*1.3*D*(.6+.4*Math.max(0,u));
+      p=u<0?destPoint(A.lat,A.lng,brg+180,-u*dist):u>1?destPoint(Bp.lat,Bp.lng,brg,(u-1)*dist):posAt(u);
+      p=destPoint(p.lat,p.lng,brg+(off>0?90:-90),Math.abs(off));pr=clamp(u,0,1);}
+    else{const de=(R()*2-1)*FIELD.hx,dn=(R()*2-1)*FIELD.hy;p=destPoint(FIELD.mid.lat,FIELD.mid.lng,dn>0?0:180,Math.abs(dn));p=destPoint(p.lat,p.lng,de>0?90:270,Math.abs(de));pr=progOf(p);}
+    const lg=legAt(pr);if(R()>lg.cov)continue;
+    const type=pick(lg),dm=CDIM[type],w=windLL(p.lat,p.lng,SLOT0+pr*SPAN_S);
+    const r=D*(chase?1.7:1.25)*dm[0]*Math.pow(dm[1]/dm[0],R())*(WX==='clear'&&type!==3?.85:1),ax=dm[2]+(dm[3]-dm[2])*R(),ay=dm[4]+(dm[5]-dm[4])*R();
+    const bh=hb(CLOUDS.length+11),alt=type===3?D*(1.45+.4*R()):bh+r*ay*.55+D*.03*R();
+    CLOUDS.push({i:CLOUDS.length,p,r,seed:R()*50,type,ax,ay,lay:type===3?2:type===4?1:0,
+      dens:type===3?.6:WX==='clear'?.45+.2*R():.72+.26*R(),
+      shade:type===4?.8+.2*R():lg.pre>=2.5?.6+.3*R():lg.pre>=.15?.25+.25*R():.03+.1*R(),
+      alt:chase?alt:0,base:alt-r*ay*.55,storm:type===4&&lg.wc>=95?1:0,mm:type===3?0:lg.pre,we:w.e,wn:w.n});
+  }
+}
+const cldData=new Float32Array(11*80);
+/* ฟ้าแลบ: เกิดเฉพาะเมฆก้อนตั้งในช่วงที่อากาศเป็นพายุฝนฟ้าคะนอง (รหัส 95 ขึ้นไป)
+   ส่วนใหญ่วาบอยู่ในเนื้อเมฆ ราว 4 ใน 10 ครั้งมีสายฟ้าลงดินจากฐานเมฆ วาดเป็นเส้นดินสอ
+   ครั้งหนึ่งวาบ 2 จังหวะ แล้วเว้นอย่างน้อยราว 1.6 วินาที จอจึงไม่กะพริบถี่ (ผู้ที่ตั้งลดการเคลื่อนไหวได้วาบเดียวแบบนุ่ม) */
+const FL={c:null,t0:0,next:0,pul:[[0,0]],bolt:null,bx:0,seq:0,fix:null};
+/* สีของแสงตามมุมดวงอาทิตย์ (องศา) เป็นสีน้ำบาง ๆ ทับงานดินสอ: [มุม, ฟ้าบน, ขอบฟ้า, แสงแดด, เงา, แถบชมพูฝั่งตรงข้าม, ความเข้มสีน้ำ]
+   ฟ้าครึ้ม ฝนหนัก พายุ: สีถูกดึงเข้าหาเทาอมเขียวหม่น */
+const PAL_L=[[-12,[.30,.33,.48],[.36,.37,.52],[.72,.74,.92],[.52,.54,.74],[.5,.46,.62],0],
+  [-5,[.46,.5,.72],[.84,.63,.70],[.96,.64,.68],[.52,.54,.78],[.88,.64,.74],.72],
+  [0,[.66,.69,.86],[.99,.71,.50],[1,.72,.48],[.62,.6,.86],[.93,.71,.76],.8],
+  [6,[.79,.82,.93],[.99,.85,.67],[1,.87,.66],[.72,.74,.93],[.94,.82,.83],.7],
+  [20,[.77,.86,.95],[.95,.94,.90],[1,.98,.93],[.80,.85,.97],[.9,.9,.92],.55],
+  [90,[.73,.84,.95],[.94,.95,.94],[1,1,.97],[.82,.86,.97],[.9,.9,.92],.5]];
+const PAL_D=[[-12,[.07,.08,.13],[.09,.1,.16],[.55,.6,.85],[.32,.35,.55],[.2,.18,.28],0],
+  [-5,[.11,.13,.24],[.36,.23,.31],[.92,.58,.64],[.34,.36,.58],[.44,.27,.37],.8],
+  [0,[.16,.18,.31],[.56,.33,.22],[1,.64,.40],[.38,.38,.63],[.52,.33,.37],.85],
+  [6,[.2,.23,.35],[.5,.38,.28],[1,.81,.58],[.44,.48,.7],[.46,.38,.41],.75],
+  [20,[.15,.22,.33],[.27,.29,.33],[.96,.93,.86],[.52,.58,.75],[.3,.3,.35],.6],
+  [90,[.14,.21,.33],[.26,.28,.33],[.96,.95,.9],[.52,.58,.75],[.3,.3,.35],.6]];
+function palAt(el,dark,wk){const P=dark?PAL_D:PAL_L;let i=0;while(i<P.length-2&&el>P[i+1][0])i++;
+  const a=P[i],b=P[i+1],t=clamp((el-a[0])/(b[0]-a[0]),0,1),L=j=>a[j].map((v,k)=>v+(b[j][k]-v)*t),m=(x,y,k)=>x.map((v,j)=>v+(y[j]-v)*k);
+  const o={zen:L(1),hor:L(2),sun:L(3),sh:L(4),belt:L(5),wa:a[6]+(b[6]-a[6])*t};
+  if(wk>0){o.zen=m(o.zen,dark?[.19,.22,.23]:[.64,.69,.68],wk);o.hor=m(o.hor,dark?[.28,.31,.33]:[.7,.73,.72],wk*.8);o.sun=m(o.sun,dark?[.85,.88,.9]:[.92,.94,.93],wk*.6);
+    o.sh=m(o.sh,dark?[.32,.36,.4]:[.62,.68,.71],wk*.5);o.belt=m(o.belt,o.hor,wk);o.wa=o.wa*(1-wk*.25)+.3*wk;}
+  return o;}
+let WXK=0;
+function flashI(now){if(!FL.c)return 0;const t=FL.fix!=null?FL.fix:now-FL.t0;let I=0;for(const [tk,A] of FL.pul)if(t>=tk)I=Math.max(I,A*Math.exp(-(t-tk)/.075));return Math.min(1,I);}
+function makeBolt(){const R=Math.random,lines=[];
+  const zig=(a,b,dep,amp)=>{const pts=[a];const rec=(p,q,d,am)=>{if(!d){pts.push(q);return;}const m=[(p[0]+q[0])/2+(R()-.5)*am,(p[1]+q[1])/2+(R()-.5)*am*.25];rec(p,m,d-1,am*.55);rec(m,q,d-1,am*.55);};rec(a,b,dep,amp);return pts;};
+  const main=zig([0,0],[(R()-.5)*.3,1],4,.3);lines.push({pts:main,w:1});
+  const nb=1+(R()<.6?1:0);for(let k=0;k<nb;k++){const i=3+Math.floor(R()*7),s0=main[i],sd=R()<.5?-1:1;
+    lines.push({pts:zig(s0,[s0[0]+sd*(.1+.14*R()),s0[1]+.18+.2*R()],3,.12),w:.55});}
+  return lines;}
+window.__flash=(t,bolt)=>{FL.fix=t==null?null:t;FL.forceBolt=bolt?1:0;FL.next=0;FL.c=null;};
+
+/* ---------- ดาว (โหมดมืด) ---------- */
+let seed=4415;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+const STARS=Array.from({length:75},()=>({x:rnd(),y:rnd(),r:.25+rnd()*.68,a:.25+rnd()*.7,ph:rnd()*6.283,rate:.17+rnd()*.27,warm:rnd()>.75}));
+const RAIN=Array.from({length:340},(_,i)=>({x:rnd(),y:rnd(),l:i%3,j:rnd()}));
+
+/* ---------- วงจรของการเดินทาง ---------- */
+let T=0,bucket=-1,fadeT=1,sunW=sunWorld(DEP_MS),rainK=0;
+buildLegs();fixTime();
+let NITE=false;window.__seek=p=>{T=clamp(p,0,1)*JOURNEY;};
+frameRoute(true);buildClouds();syncOpts();addEventListener('resize',()=>{frameRoute(false);buildClouds();});
+const capA=document.getElementById('capA'),capB=document.getElementById('capB');
+const NB=()=>VIEW==='chase'?16:6;
+function streamsFor(b){return buildStreams(SLOT0+b/NB()*SPAN_S);}
+const sprData=new Float32Array(8*800),linData=new Float32Array(6*560);
+let last=performance.now(),dtS=1/60,PRE=null;
+const PERF={acc:0,n:0,good:0,hold:2,lastAvg:0};
+/* ดูเวลาเฉลี่ยต่อเฟรมทุก 1 วินาที ช้ากว่าราว 45 เฟรมต่อวินาทีก็ลดความละเอียดก่อน แล้วค่อยลดจำนวน เร็วพอต่อเนื่อง 5 วินาทีค่อยเพิ่มคืน */
+/* ใส่ ?fps=1 ท้ายลิงก์ จะเห็นเฟรมต่อวินาทีจริงบนเครื่องที่มุมล่างซ้าย */
+const fpsEl=QS.get('fps')==='1'?Object.assign(document.body.appendChild(document.createElement('div')),{style:'position:fixed;left:10px;bottom:6px;font:11px/1.3 ui-monospace,monospace;color:#888;z-index:9;pointer-events:none'}):null;
+function perfTick(raw){if(raw>.25||document.hidden)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<1)return;
+  const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;PERF.lastAvg=avg;if(fpsEl)fpsEl.textContent=Math.round(1/avg)+' fps · ละเอียด '+RS.toFixed(2)+'x · จำนวน '+Math.round(QL*100)+'%';if(PERF.hold>0){PERF.hold--;return;}
+  const rsMin=Math.min(1.25,devicePixelRatio||1),rsCap=Math.min(2,devicePixelRatio||1);
+  if(avg>1/45){PERF.good=0;if(RS>rsMin+.01){RS=Math.max(rsMin,RS-.25);resize();PERF.hold=1;}else if(QL>.6){QL=Math.max(.6,QL-.2);PERF.hold=1;}}
+  else if(avg<1/56){if(++PERF.good>=5){PERF.good=0;if(QL<1){QL=Math.min(1,QL+.2);}else if(RS<rsCap-.01){RS=Math.min(rsCap,RS+.25);resize();}PERF.hold=1;}}
+  else PERF.good=0;}
+const trailData=new Float32Array(14*400);
+const PROF=QS.get('prof')==='1',PT={};let pt0=0;
+const P=k=>{if(!PROF)return;gl.finish();const t=performance.now();if(k)PT[k]=(PT[k]||0)+(t-pt0);pt0=t;};window.__PT=PT;
+function frame(now){P();
+  const raw=Math.max(0,(now-last)/1000);last=now;perfTick(raw);dtS+=(Math.min(.1,raw)-dtS)*.3;const dt=Math.min(.05,dtS);if(!window.__hold)T+=REDUCED?dt*.25:dt;
+  const S=skin(),chase=VIEW==='chase';
+  /* จดหมาย */
+  const cyc=T%(JOURNEY+HOLD),prog=Math.min(1,cyc/JOURNEY),arrived=cyc>=JOURNEY;
+  const lp=posAt(prog),lw=toXYZ(lp.lat,lp.lng),leg=legAt(prog);
+  if(chase)chaseCam(prog,cyc<.05?-1:dt);
+  /* แสงตามเวลาจริงของจุดที่จดหมายอยู่ */
+  const sunMsNow=sunMsAt(prog);sunW=sunWorld(sunMsNow);
+  const sE=dot3(sunW,lw),gold=Math.exp(-Math.pow((sE-.045)/.085,2)),nightK=1-smooth(-.16,-.015,sE);{const nt=!document.body.classList.contains('dark')&&sE<-.06;if(nt!==NITE){NITE=nt;document.body.classList.toggle('nite',nt);}}
+  /* ทะลุเมฆ: เฟส 0-1 ของช่วงที่ใกล้ที่สุด */
+  let pass=null,ph=-1;if(chase&&!arrived)for(const q of PASS){const f=(prog-(q.pc-PASS_HW))/(2*PASS_HW);if(f>=0&&f<=1){pass=q;ph=f;break;}}
+  /* ทะลุเมฆต่ำ: ph 0-.475 เมฆก้อนเดียวเข้ามาจากขอบฟ้า (.42 จดหมายเข้าไปก่อน .475 กล้องตามเข้าไป)
+     .475-.6 อยู่ในเมฆ .6-.88 เมฆบางลงเป็นริ้ว จดหมายโผล่ก่อนเพราะอยู่ข้างหน้า แล้วฟ้าเปิด */
+  const fogIn=pass?smooth(.42,.475,ph):0,openC=pass?smooth(.6,.88,ph):0,inC=fogIn*(1-openC),letIn=pass?smooth(.4,.44,ph)*(1-smooth(.6,.74,ph)):0;
+  /* กระดาษเปียก: มม. สะสม = ฝน มม./ชม. × ชั่วโมงที่บินผ่าน ข้างในเมฆโดนละอองเพิ่ม */
+  if(prog<WET.last-.3)WET.mm=0;WET.last=prog;
+  if(!arrived)WET.mm+=leg.pre*(dt/JOURNEY*SPAN_H)*(1+2.5*inC);
+  const wetN=1-Math.exp(-WET.mm/10);
+  const nbN=NB(),b=Math.round(prog*nbN);
+  if(bucket<0)PRE=null;
+  /* สร้างชุดลมถัดไปล่วงหน้า แบ่งทำเฟรมละไม่เกิน 3 มิลลิวินาที */
+  else if(b===bucket&&!arrived&&b+1<=nbN&&prog*nbN>b+.2){
+    if(!PRE||PRE.b!==b+1||PRE.v!==VIEW)PRE={b:b+1,v:VIEW,g:streamGen(SLOT0+(b+1)/nbN*SPAN_S),res:null};
+    if(!PRE.res){const t0=performance.now();while(performance.now()-t0<3){const r=PRE.g.next();if(r.done){PRE.res=r.value;break;}}}}
+  if(b!==bucket){const nb=(bucket>=0&&PRE&&PRE.b===b&&PRE.v===VIEW&&PRE.res)?PRE.res:streamsFor(b);PRE=null;
+    if(bucket<0){setStream(streamA,nb);setStream(streamB,nb);fadeT=1;}
+    else{setStream(streamA,streamB.__last||nb);setStream(streamB,nb);fadeT=0;}
+    streamB.__last=nb;bucket=b;}
+  fadeT=Math.min(1,fadeT+dt/1.4);P('js');
+  /* กล้องมุมบน */
+  if(follow){tgt.lat=lp.lat;tgt.lng=lp.lng;}
+  const k=1-Math.exp(-dt*2.4);
+  let dl=tgt.lng-cam.lng;while(dl>180)dl-=360;while(dl<-180)dl+=360;
+  if(ptrs.size===0){cam.lat+=(tgt.lat-cam.lat)*k;cam.lng+=dl*k;cam.zoom*=Math.pow(tgt.zoom/cam.zoom,k);}
+  const R=Rnow(),CX=W/2,CY=H*.5;
+  const VM=viewMat(),sunV=mul(VM.rows,sunW),letV=mul(VM.rows,lw);
+  const rvl=clamp(PATH.dist*.22,120,2400),rIn=Math.min(rvl*1.45,FIELD.hx*.55)/ER,holeIn=Math.cos(rIn),holeOut=Math.cos(rIn*2.5);
+  const paperK=chase?(arrived?0:1):smooth(1.6,2.6,cam.zoom/fitZ)*(arrived?0:1);
+  /* ฉายจุดในโลกลงจอ ใช้ได้ทั้งสองมุม */
+  const proj=v=>{if(!chase){const p=mul(VM.rows,v);return {x:CX+p[0]*R,y:CY-p[1]*R,z:p[2]};}
+    const q=mul(CH.rows,sub(v,CH.E)),d=-q[2],vis=dot3(v,CH.E)>dot3(v,v)-.0005&&d>1e-4;return {x:CX+q[0]*CH.F/d,y:CY-q[1]*CH.F/d,z:vis?1:-1,d};};
+
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);P('clear');
+
+  /* ดาว */
+  let ns=0;const pushS=(x,y,r,kind,c,a)=>{if(ns>=800)return;const o=ns*8;sprData[o]=x;sprData[o+1]=y;sprData[o+2]=r;sprData[o+3]=kind;sprData[o+4]=c[0];sprData[o+5]=c[1];sprData[o+6]=c[2];sprData[o+7]=a;ns++;};
+
+
+  /* สีแสงเวลานี้ และฟ้าแลบ (คำนวณก่อนวาดพื้น เพราะแสงวาบส่องฟ้าและพื้นด้วย) */
+  WXK+=(((leg.wc>=95?.65:leg.wc>=61?.42:leg.wc>=45?.2:0)*(arrived?0:1))-WXK)*(1-Math.exp(-dt*1.5));
+  const elD=Math.asin(clamp(sE,-1,1))*DEG,PL=palAt(elD,dark,WXK),glim=1-WXK*.6;
+  const nowS=performance.now()/1000;
+  if(FL.c&&FL.fix==null&&nowS-FL.t0>FL.pul[FL.pul.length-1][0]+.6)FL.c=null;
+  if(!FL.c&&chase&&!arrived&&nowS>=FL.next){const cand=CLOUDS.filter(c=>c.storm&&c.vis);
+    if(cand.length){const c=cand[Math.floor(Math.random()*cand.length)];FL.c=c;FL.t0=nowS;FL.seq++;
+      FL.pul=REDUCED?[[0,.5]]:[[0,1],[.12+.09*Math.random(),.45+.35*Math.random()]];
+      FL.bolt=(FL.forceBolt||Math.random()<.4)?makeBolt():null;FL.bx=(Math.random()-.5)*.6;FL.next=nowS+1.6+(-Math.log(1-Math.random()))*2.6;}
+    else FL.next=nowS+.4;}
+  const FLI=chase?flashI(nowS):0;
+  const flashSky=chase&&FL.c&&FL.c.vis?FLI*(dark?.5:.32):0;
+  /* เงาเมฆบนพื้น: จุดใต้เมฆเลื่อนออกไปฝั่งตรงข้ามดวงอาทิตย์ตามความสูงฐานเมฆ (แดดต่ำเงาทอดยาว) เลือก 12 ก้อนที่ใกล้จดหมาย */
+  let nSh=0;const shU=new Float32Array(48),sXv=nrm(sub(sunW,scl(lw,sE))),sYv=nrm(cross(lw,sXv)),sinL=Math.max(sE,.02);
+  const shK=chase&&!arrived?smooth(.03,.14,sE)*(1-WXK*.85):0;
+  if(shK>.01&&CLOUDS.length){const hrs=prog*SPAN_H,cand=[];
+    for(const c of CLOUDS){if(c.type===3)continue;const sp=Math.hypot(c.we,c.wn),km=sp*hrs*.22,p=km>.05?destPoint(c.p.lat,c.p.lng,Math.atan2(c.we,c.wn)*DEG,km):c.p;
+      const g=toXYZ(p.lat,p.lng),ang=Math.acos(clamp(dot3(g,lw),-1,1));if(ang>CH.hor*1.1)continue;
+      const off=Math.min((c.base!=null?c.base:c.alt)/ER/Math.tan(Math.asin(sinL)),.03),sv=nrm(sub(g,scl(sXv,off)));cand.push({sv,w:Math.min(c.r/ER*c.ax*.7,.0045),ang});}
+    cand.sort((x,y)=>x.ang-y.ang);const shMax=Math.max(4,Math.round(12*QL));for(const q of cand){if(nSh>=shMax)break;shU.set([q.sv[0],q.sv[1],q.sv[2],q.w],nSh*4);nSh++;}
+    if(window.__shdbg)window.__shp=cand.slice(0,12).map(q=>{const p=proj(q.sv);return [Math.round(p.x),Math.round(p.y),p.z,+(q.w*ER).toFixed(1)]});}
+  /* ผิวโลก */
+  gl.useProgram(SURF.p);const u=SURF.u,e=R*1.09;
+  if(chase)gl.uniform4f(u.uBox,0,0,W,H);else gl.uniform4f(u.uBox,Math.max(0,CX-e),Math.max(0,CY-e),Math.min(W,CX+e),Math.min(H,CY+e));
+  gl.uniform2f(u.uRes,W,H);gl.uniform1f(u.uDpr,DPR);
+  gl.uniform3f(u.uC,CX,CY,R);gl.uniform3fv(u.uSun,chase?sunW:sunV);gl.uniform3fv(u.uLet,chase?lw:letV);gl.uniform3fv(u.uPaper,S.paper);gl.uniform3fv(u.uNight,S.night);gl.uniform3fv(u.uAtmo,S.atmo);
+  gl.uniform1f(u.uDark,dark?1:0);gl.uniform1f(u.uFog,S.fog);gl.uniform1f(u.uHoleIn,holeIn);gl.uniform1f(u.uHoleOut,holeOut);gl.uniform1f(u.uT,T);gl.uniform1f(u.uNightA,S.nightA);gl.uniform1f(u.uRimA,S.rimA);
+  gl.uniform1f(u.uPersp,chase?1:0);gl.uniform1f(u.uLetVis,chase?1:(letV[2]>-.05?1:0));gl.uniform1f(u.uHazeA,dark?.42:.62);
+  if(chase){gl.uniform1f(u.uF,CH.F);gl.uniform3fv(u.uE,CH.E);gl.uniformMatrix3fv(u.uM,false,CH.gl);}
+  gl.uniform1f(u.uGold,chase?gold*glim:0);gl.uniform1f(u.uNightK,chase?nightK:0);
+  gl.uniform1f(u.uWash,chase?PL.wa:0);gl.uniform3fv(u.uSkyZ,PL.zen);gl.uniform3fv(u.uSkyH,PL.hor);gl.uniform3fv(u.uSunCol,PL.sun);gl.uniform3fv(u.uBelt,PL.belt);
+  gl.uniform1f(u.uFlash,flashSky);gl.uniform3fv(u.uFlashC,dark?[.44,.42,.66]:[.88,.86,.99]);
+  gl.uniform1f(u.uShK,shK);gl.uniform1i(u.uShN,nSh);if(nSh)gl.uniform4fv(u.uSh,shU);gl.uniform3fv(u.uShX,sXv);gl.uniform3fv(u.uShY,sYv);
+  gl.uniform1f(u.uShE,1+Math.min(2.2,.35/sinL));gl.uniform3fv(u.uShC,PL.sh);gl.uniform3fv(u.uInkS,dark?[.12,.13,.2]:[.36,.36,.55]);
+  P('pre');gl.bindVertexArray(surf);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);P('surf');
+  /* ดาว: วาดหลังพื้นโลก มุมตามหลังกลางคืนมีดาวทั้งสองโหมด */
+  const starK=dark?1-clamp(chase?dot3(sunW,nrm(CH.E)):sunV[2],0,1)*.75:(chase?nightK:0);
+  if(starK>.02){const sunFade=starK;
+    for(const s of STARS){const x=s.x*W,y=s.y*H;
+      if(!chase){if(Math.hypot(x-CX,y-CY)<R*1.085)continue;}
+      else{const dv=nrm([x-CX,-(y-CY),-CH.F]),wd=add(add(scl(CH.rows[0],dv[0]),scl(CH.rows[1],dv[1])),scl(CH.rows[2],dv[2]));
+        const Ue=nrm(CH.E),el=Math.asin(clamp(dot3(wd,Ue),-1,1)),dip=Math.acos(1/Math.sqrt(dot3(CH.E,CH.E)));if(el+dip<.06)continue;}
+      const fl=REDUCED?.9:.83+.09*Math.sin(T*s.rate+s.ph)+.04*Math.sin(T*s.rate*.43+s.ph*1.7);
+      pushS(x,y,Math.max(.6,s.r*.9),0,s.warm?[236/255,220/255,193/255]:dark?[188/255,200/255,220/255]:[226/255,232/255,244/255],(dark?.44:.6)*s.a*fl*sunFade);}}
+
+  const flushS=()=>{if(ns){gl.useProgram(SPR.p);gl.uniform2f(SPR.u.uRes,W,H);gl.bindVertexArray(spr.vao);gl.bindBuffer(gl.ARRAY_BUFFER,spr.buf);gl.bufferData(gl.ARRAY_BUFFER,sprData.subarray(0,ns*8),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,ns);}ns=0;};
+  flushS();
+
+  /* เส้น */
+  gl.useProgram(SEG.p);const s=SEG.u;
+  gl.uniformMatrix3fv(s.uM,false,chase?CH.gl:VM.gl);gl.uniform3f(s.uC,CX,CY,R);gl.uniform2f(s.uRes,W,H);gl.uniform3fv(s.uSun,sunW);gl.uniform3fv(s.uLetW,lw);
+  gl.uniform1f(s.uT,T);gl.uniform1f(s.uFog,S.fog);gl.uniform1f(s.uHoleIn,holeIn);gl.uniform1f(s.uHoleOut,holeOut);
+  gl.uniform1f(s.uPersp,chase?1:0);if(chase){gl.uniform1f(s.uF,CH.F);gl.uniform1f(s.uHor,CH.hor);gl.uniform3fv(s.uE,CH.E);}
+  const draw=(o,mode,baseA,width,ca,cb,nightA,fade)=>{if(!o.count)return;gl.uniform1i(s.uMode,mode);gl.uniform1f(s.uBaseA,baseA);gl.uniform1f(s.uWidth,width);gl.uniform3fv(s.uColA,ca);gl.uniform3fv(s.uColB,cb||ca);gl.uniform1f(s.uNightA,nightA||0);gl.uniform1f(s.uFade,fade||1);
+    gl.bindVertexArray(o.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,o.count);};
+  const zw=chase?1.15:Math.min(1.6,1+.12*Math.log(cam.zoom));
+  draw(hatch,1,.112*1.5,.57*zw,S.hatchDay);
+  draw(hatch,2,.027*1.5,.45*zw,S.hatchNight);
+  draw(coast,0,S.coastA,.62*zw,S.dayInk,S.nightCoast,S.coastNight);P('lines');
+  /* ไฟเมือง: ติดเมื่อพื้นตรงนั้นมืดแล้ว ใกล้กล้องใหญ่ ไกลเล็ก */
+  {const lc=dark?[1,.8,.5]:[1,.84,.56],lg=dark?[.95,.66,.32]:[.98,.72,.38];
+    for(const L of LIGHTS){const d=dot3(L.v,sunW);if(d>.02)continue;const nk=1-smooth(-.12,.01,d);
+      const p=proj(L.v);if(p.z<=0||p.x<-10||p.x>W+10||p.y<-10||p.y>H+10)continue;
+      let sz;if(chase){sz=clamp(CH.F*6/(Math.max(p.d,1e-5)*ER),.5,3.2);}else sz=clamp(R/ER*7,.5,2.4);
+      const tw=REDUCED?1:.88+.12*Math.sin(T*1.7+L.ph);
+      pushS(p.x,p.y,sz*3.2,2,lg,.16*nk*L.b*tw);pushS(p.x,p.y,Math.max(.55,sz*.55),0,lc,.85*nk*L.b*tw);}
+    flushS();}
+
+  /* เมฆ: ลอยตามลมช้า ๆ มุมตามหลังเรียงไกลไปใกล้ */
+  const pl=proj(lw);
+  /* สีและทิศแสงของเมฆตามดวงอาทิตย์: ทิศแสงบนจอ ทอง กลางคืน ย้อนแสง */
+  const mixv=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+  const sunC=chase?mul(CH.rows,sunW):sunV;let ldx=sunC[0],ldy=sunC[1];const ll=Math.hypot(ldx,ldy);
+  const LD=nrm([-.5*(1-Math.min(1,ll*1.6))+ldx/(ll||1)*Math.min(1,ll*1.6),.85*(1-Math.min(1,ll*1.6))+ldy/(ll||1)*Math.min(1,ll*1.6),0]);
+  const backL=chase?gold*clamp(-sunC[2]*1.4,0,1)*clamp(1-Math.abs(ldy)*1.5,0,1):0,nk2=chase?nightK:0;
+  const CINK=mixv(dark?[200/255,208/255,222/255]:[84/255,90/255,104/255],dark?[200/255,208/255,222/255]:[214/255,222/255,238/255],nk2*.85);
+  const CFILL=mixv(dark?[.31,.34,.42]:[.978,.972,.95],dark?[.15,.17,.23]:[.36,.39,.5],nk2),CFILLDK=mixv(dark?[.18,.2,.25]:[.70,.715,.75],dark?[.08,.09,.13]:[.24,.26,.35],nk2);
+  const cloudLight=c=>{gl.uniform3fv(c.uInk,CINK);gl.uniform3fv(c.uFill,CFILL);gl.uniform3fv(c.uFillDk,CFILLDK);gl.uniform2f(c.uLD,LD[0],LD[1]);
+    gl.uniform1f(c.uGold,chase?gold*glim:0);gl.uniform1f(c.uBackL,backL*glim);gl.uniform3fv(c.uGoldC,dark?[1,.74,.42]:[1,.8,.5]);
+    const mx=Math.max(...PL.sh),dn=1-nk2*.7;gl.uniform3fv(c.uSunT,PL.sun.map(v=>v*1.04));gl.uniform3fv(c.uShT,PL.sh.map(v=>v/mx*.62+.36));
+    gl.uniform1f(c.uTK,chase?(.2+.6*gold*glim)*dn:0);gl.uniform3fv(c.uInkSh,dark?[.68,.68,.9]:[.33,.32,.5]);
+    gl.uniform3fv(c.uUnder,mixv(PL.sun,PL.belt,.35));gl.uniform1f(c.uUnderK,chase?Math.exp(-Math.pow((elD-.5)/3.2,2))*.75*glim:0);};
+  const drawClouds=()=>{if(!CLOUDS.length)return;const hrs=prog*SPAN_H,list=[];for(const c of CLOUDS)c.vis=0;
+    for(const c of CLOUDS){const sp=Math.hypot(c.we,c.wn),km=sp*hrs*.22;const p=km>.05?destPoint(c.p.lat,c.p.lng,Math.atan2(c.we,c.wn)*DEG,km):c.p;
+      const v=scl(toXYZ(p.lat,p.lng),1+c.alt/ER),d=chase?Math.hypot(...sub(v,CH.E)):0;
+      /* เมฆที่ใกล้จนใหญ่เกินจอไม่ต้องวาด ประหยัดงานเครื่อง และไม่บังจดหมาย */
+      if(chase&&c.r/ER*Math.max(c.ax,c.ay)*CH.F/Math.max(d,1e-6)>H*.95)continue;list.push({v,c,d});}
+    if(chase)list.sort((x,y)=>y.d-x.d);else list.sort((x,y)=>x.c.lay-y.c.lay);
+    let n=0;const lim=Math.max(8,Math.round(CLOUDS.length*QL));for(const it of list){if(n>=80)break;const c=it.c;if(c.i>=lim)continue;const o=n*11,v=it.v;cldData[o]=v[0];cldData[o+1]=v[1];cldData[o+2]=v[2];cldData[o+3]=c.r/ER;cldData[o+4]=c.seed;cldData[o+5]=c.dens;cldData[o+6]=c.shade;cldData[o+7]=c.type;cldData[o+8]=c.ax;cldData[o+9]=c.ay;cldData[o+10]=(c.gv||0)+(c===FL.c?.4*FLI:0);
+      if(c.storm){const q=proj(v);c.vis=q.z>0&&q.x>20&&q.x<W-20&&q.y>H*.08&&q.y<H*.7?1:0;}n++;}
+    gl.useProgram(CLD.p);const c=CLD.u;gl.uniform2f(c.uRes,W,H);gl.uniform3f(c.uC,CX,CY,R);gl.uniformMatrix3fv(c.uM,false,chase?CH.gl:VM.gl);
+    gl.uniform1f(c.uPersp,chase?1:0);if(chase){gl.uniform1f(c.uF,CH.F);gl.uniform1f(c.uHor,CH.hor);gl.uniform3fv(c.uE,CH.E);}
+    gl.uniform2f(c.uLetPx,arrived||pl.z<0?-9999:pl.x,arrived||pl.z<0?-9999:pl.y);gl.uniform1f(c.uLetD,chase?Math.hypot(...sub(lw,CH.E)):1e9);gl.uniform1f(c.uDpr,DPR);gl.uniform1f(c.uDark,dark?1:0);gl.uniform1f(c.uBase,chase?1:0);
+    cloudLight(c);gl.uniform1f(c.uScr,0);gl.uniform1f(c.uFlS,FL.seq*1.618);gl.uniform3fv(c.uFlC,dark?[.8,.78,1]:[.93,.91,1]);
+    gl.bindVertexArray(cld.vao);gl.bindBuffer(gl.ARRAY_BUFFER,cld.buf);gl.bufferData(gl.ARRAY_BUFFER,cldData.subarray(0,n*11),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);
+    return list;};
+  /* ลม: โหมดมืดกลับขั้วเหมือน DARK_SKIN ของแอป พื้นมืด ลมต้องสว่างถึงจะอ่านออก
+     มุมตามหลังแบ่งสองรอบ สายลมที่ไกลกว่าจดหมายวาดก่อนเมฆ เมฆทึบจึงบังได้ สายที่ใกล้กว่าวาดทับเมฆ */
+  const sc=dark?[224/255,230/255,242/255]:mixv([84/255,90/255,104/255],[214/255,222/255,238/255],nk2*.85),sk=dark?.8:1,md=chase?5:3;
+  const windPass=side=>{if(arrived)return;gl.useProgram(SEG.p);gl.uniform1f(s.uCutS,side);
+    if(chase){gl.uniform1f(s.uAirK,1.5*Math.hypot(CH.aKm,CH.bKm)/ER);gl.uniform1f(s.uNearD,Math.max(CH.bKm*.3,CH.aKm*.45)*.8/ER);gl.uniform1f(s.uCut,Math.hypot(CH.aKm,CH.bKm)*1.05/ER);}
+    if(fadeT<1)draw(streamA,md,1,1,sc,sc,0,(1-fadeT)*sk);draw(streamB,md,1,1,sc,sc,0,fadeT*sk);};
+  if(chase)windPass(1);
+  let cl=drawClouds();P('clouds');
+  windPass(chase?-1:0);gl.useProgram(SEG.p);gl.uniform1f(s.uCutS,0);P('wind');
+  /* รอยที่เดินมาแล้ว */
+  if(!arrived){const want=prog*PATH.len,tr=[];for(let i=0;i<PATH.pts.length&&PATH.cum[i]<=want;i++)tr.push(toXYZ(PATH.pts[i].lat,PATH.pts[i].lng));tr.push(lw);
+    const nt=Math.min(tr.length-1,400);for(let i=1;i<=nt;i++){const a=tr[i-1],c=tr[i],o=(i-1)*14;trailData[o]=a[0];trailData[o+1]=a[1];trailData[o+2]=a[2];trailData[o+3]=c[0];trailData[o+4]=c[1];trailData[o+5]=c[2];trailData[o+6]=1;trailData[o+7]=1;trailData.fill(0,o+8,o+14);}
+    gl.bindBuffer(gl.ARRAY_BUFFER,trail.buf);if(nt)gl.bufferSubData(gl.ARRAY_BUFFER,0,trailData,0,nt*14);trail.count=nt;
+    draw(trail,4,.92,1.1,S.trail);}
+
+  P('trail');
+  /* ฝน: เส้นดินสอสั้นเอียงตามลม ความแรงตาม มม./ชม. ของช่วงนั้น (สูตรความเข้มเดียวกับแอป) */
+  let nl=0;const pushL=(x0,y0,x1,y1,a,w)=>{if(nl>=560)return;const o=nl*6;linData[o]=x0;linData[o+1]=y0;linData[o+2]=x1;linData[o+3]=y1;linData[o+4]=a;linData[o+5]=w;nl++;};
+  const rainA=mm=>Math.min(.52,.17+Math.min(1,mm/5)*.34);
+  if(chase){
+    const want=arrived?0:(leg.pre>=.15?leg.pre:0);rainK+=(want-rainK)*(1-Math.exp(-dt*1.2));
+    if(rainK>.05){const w=windLL(lp.lat,lp.lng,SLOT0+prog*SPAN_S),wv=add(scl(eastV(lp.lat,lp.lng),w.e),scl(northV(lp.lat,lp.lng),w.n));
+      const sx=clamp(dot3(wv,CH.right)/45,-.8,.8),rk=1-inC,cap=Math.round((MOBILE?240:330)*QL),nR=Math.min(cap,Math.round(50+190*clamp((rainK-.15)/6,0,1)));
+      const LY=[[8,380,.45,.8],[15,640,.72,1],[27,1000,1,1.35]],ba=rainA(rainK)*clamp(rainK/.3,0,1);
+      for(let i=0;i<nR;i++){const r=RAIN[i],L=LY[r.l],len=L[0]*(.8+.4*r.j),hh=H+len*2;
+        const y=((r.y*hh+T*L[1]*(.85+.3*r.j))%hh)-len,x=((r.x*(W+160)+sx*y)%(W+160)+(W+160))%(W+160)-80,n=Math.hypot(sx,1);
+        pushL(x,y,x+sx/n*len,y+len/n,ba*L[2]*rk,L[3]);}}
+    /* ม่านฝนใต้ฐานเมฆที่อยู่ไกลออกไป: ฝนเริ่มที่ฐานเมฆแล้วตกลงถึงพื้น เอียงตามลม จางลงใกล้พื้น */
+    if(cl&&!arrived){const w=windLL(lp.lat,lp.lng,SLOT0+prog*SPAN_S),wv=add(scl(eastV(lp.lat,lp.lng),w.e),scl(northV(lp.lat,lp.lng),w.n)),sx=clamp(dot3(wv,CH.right)/45,-.8,.8);
+      let tot=0;const capS=Math.round(200*QL);
+      for(const it of cl){const c=it.c;if(c.mm<.15||c.type===3||tot>=capS)continue;
+        const k=1+c.alt/ER,vb=scl(it.v,(1+(c.alt-.4*c.ay*c.r)/ER)/k),vg=scl(it.v,1/k),pb=proj(vb),pg=proj(vg);
+        if(pb.z<0||!(pg.d>0)||pg.y<=pb.y+4)continue;const rpS=c.r/ER*CH.F/Math.max(it.d,1e-6);if(rpS<5)continue;
+        const hw=rpS*c.ax*.55,dy=pg.y-pb.y,cnt=Math.min(16,Math.round(3+c.mm*.8+rpS/30)),ba=rainA(c.mm)*c.dens*.8;
+        for(let i=0;i<cnt&&tot<capS;i++,tot++){const h1=Math.sin(c.seed*13.1+i*7.7)*.5+.5,h2=Math.sin(c.seed*5.3+i*3.1)*.5+.5,h3=Math.sin(c.seed*2.7+i*11.3)*.5+.5;
+          const f=((T*(.55+.25*h3)+h2)%1),x=pb.x+(h1*2-1)*hw*(1-.3*f)+(pg.x-pb.x)*f+sx*dy*f*.35,y=pb.y+dy*f,len=clamp(dy*.09,3,16);
+          pushL(x,y,x+sx*len*.4,y+len,ba*Math.sin(Math.PI*Math.min(1,f*1.15))*(1-.45*f),.85);}}}
+  }else if(cl&&!arrived){
+    for(const it of cl){const c=it.c;if(c.mm<.15)continue;const p=proj(it.v);if(p.z<.1)continue;
+      const rp=c.r/ER*R;if(rp<4)continue;const dn=destPoint(c.p.lat,c.p.lng,Math.atan2(c.we,c.wn)*DEG,c.r*.5),q=proj(toXYZ(dn.lat,dn.lng));
+      let ux=q.x-p.x,uy=q.y-p.y;const ul=Math.hypot(ux,uy)||1;ux/=ul;uy/=ul;
+      const cnt=Math.min(16,Math.round(4+c.mm*1.3)),ba=rainA(c.mm)*c.dens;
+      for(let i=0;i<cnt;i++){const h1=Math.sin(c.seed*13.1+i*7.7)*.5+.5,h2=Math.sin(c.seed*5.3+i*3.1)*.5+.5,ph=((T*1.1+h1*3.7)%1);
+        const h3=Math.sin(c.seed*2.7+i*11.3)*.5+.5,x=p.x+(h1*2-1)*rp*c.ax*.85+ux*ph*rp*.35,y=p.y+(h2*2-1)*rp*c.ay*.5+uy*ph*rp*.35,len=3.5+Math.min(5,c.mm*.5)*h3;
+        pushL(x,y,x+ux*len,y+uy*len,ba*.8*Math.sin(Math.PI*ph),.9);}}
+  }
+  if(nl){gl.useProgram(LIN.p);gl.uniform2f(LIN.u.uRes,W,H);gl.uniform3fv(LIN.u.uCol,chase?mixv(mixv(CINK,dark?[.7,.76,.95]:[.3,.36,.5],.35*(1-nightK)),dark?[1,.76,.52]:[.6,.4,.27],gold*glim*.55):CINK);
+    gl.bindVertexArray(lin.vao);gl.bindBuffer(gl.ARRAY_BUFFER,lin.buf);gl.bufferData(gl.ARRAY_BUFFER,linData.subarray(0,nl*6),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,nl);}
+  /* สายฟ้าลงดิน: เส้นดินสอหยักจากฐานเมฆถึงพื้น แตกกิ่งสั้น ๆ กลางคืนเป็นเส้นสว่างมีเรืองจาง ๆ */
+  let flC=null;if(FLI>.02&&cl){const it=cl.find(q=>q.c===FL.c);if(it){const c=it.c,k=1+c.alt/ER,off=scl(CH.right,FL.bx*c.r*c.ax*.8/ER);
+    flC={p:proj(it.v),rp:c.r/ER*CH.F/Math.max(it.d,1e-6)*Math.max(c.ax,c.ay)};
+    if(FL.bolt&&FLI>.08){const vb=add(scl(it.v,(1+(c.alt-.38*c.ay*c.r)/ER)/k),off),vg=nrm(vb),pb=proj(vb),pg=proj(vg);
+      if(pb.z>0&&pg.d>0&&pg.y>pb.y+8){const dx=pg.x-pb.x,dy=pg.y-pb.y,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L,a=Math.min(1,FLI*1.5);nl=0;
+        const at=q=>[pb.x+dx*q[1]+nx*q[0]*L,pb.y+dy*q[1]+ny*q[0]*L];
+        for(const st of dark?[[5,.2],[1.5,1]]:[[1.6,1]])for(const ln of FL.bolt){for(let i=1;i<ln.pts.length;i++){const a0=at(ln.pts[i-1]),a1=at(ln.pts[i]);pushL(a0[0],a0[1],a1[0],a1[1],a*st[1]*(ln.w<1?.8:1),st[0]*(ln.w<1?.62:1)+.2);}}
+        gl.useProgram(LIN.p);gl.uniform2f(LIN.u.uRes,W,H);gl.uniform3fv(LIN.u.uCol,dark?[.88,.86,1]:[.3,.26,.5]);
+        gl.bindVertexArray(lin.vao);gl.bindBuffer(gl.ARRAY_BUFFER,lin.buf);gl.bufferData(gl.ARRAY_BUFFER,linData.subarray(0,nl*6),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,nl);}}}}
+
+  P('trail+rain');
+  /* จุด */
+  ns=0;
+  const pa=proj(toXYZ(A.lat,A.lng)),pb=proj(toXYZ(Bp.lat,Bp.lng));
+  if(flC&&flC.p.z>0)pushS(flC.p.x,flC.p.y,flC.rp*1.5,2,dark?[.7,.66,1]:[.96,.94,1],(dark?.42:.26)*FLI);
+  if(!arrived&&pa.z>0){pushS(pa.x,pa.y,9,2,S.halo,.75);pushS(pa.x,pa.y,3.2,0,S.dotDark,.95);}
+  if(pb.z>0){pushS(pb.x,pb.y,11,2,S.halo,.85);pushS(pb.x,pb.y,4.6,1,S.dotDark,.95);if(arrived)pushS(pb.x,pb.y,2.4,0,S.gold,1);}
+  if(!arrived&&pl.z>0){const pulse=REDUCED?1:1+.08*Math.sin(T*2.1);
+    if(chase)pushS(pl.x,pl.y+6,30*pulse,2,S.goldHalo,.32);else if(paperK<1){pushS(pl.x,pl.y,14*pulse,2,S.goldHalo,.55*(1-paperK));pushS(pl.x,pl.y,3.4,0,S.gold,1-paperK);}}
+  if(ns){gl.useProgram(SPR.p);gl.uniform2f(SPR.u.uRes,W,H);gl.bindVertexArray(spr.vao);gl.bindBuffer(gl.ARRAY_BUFFER,spr.buf);gl.bufferData(gl.ARRAY_BUFFER,sprData.subarray(0,ns*8),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,ns);}
+  /* กระดาษ: มุมบนเห็นหน้ากระดาษตอนซูมใกล้ มุมตามหลังเห็นด้านหลังเสมอ */
+  /* ทะลุเมฆ: ก้อนเมฆใหญ่ลอยมาตรงหน้า โตขึ้นเรื่อย ๆ จนกลืนจดหมาย แล้วจอเป็นเนื้อเมฆ ก่อนเปิดออกอีกฝั่ง */
+  /* ก้อนเมฆต่ำก้อนเดียวตั้งแต่ไกลจนถึงข้างใน: เริ่มเป็นแนวเมฆเตี้ย ๆ บนขอบฟ้า แล้วเข้าใกล้ตามหลักมุมมองจริง (ขนาดแปรผกผันกับระยะ)
+     ขอบล่างคือแนวที่เมฆแตะพื้น เลื่อนจากขอบฟ้าลงมาหาจดหมาย จดหมายหายเข้าไปก่อน แล้วกล้องตามเข้าไป
+     เนื้อเมฆเต็มจอพอดีตอนที่หมอกข้างในเริ่มขึ้น เนื้อเดียวกันต่อกันไม่มีรอยตัด */
+  const gate=()=>{if(!pass||ph>=.475||pl.z<0)return;
+    const Ue=nrm(CH.E),hc=nrm(sub(CH.fwd,scl(Ue,dot3(CH.fwd,Ue)))),gm=Math.acos(1/Math.hypot(CH.E[0],CH.E[1],CH.E[2])),hy=proj(add(scl(Ue,Math.cos(gm)),scl(hc,Math.sin(gm)))).y;
+    const z=Math.max(.06,9*(1-ph/.475)),sv=1/z,dl=Math.max(40,pl.y-hy),yb=hy+dl*sv,yt=hy-dl*sv*.8,ay=.55,ax=3.4,rp=(yb-yt)/(.72*ay);
+    cldData[0]=W*.5+(pl.x-W*.5)*.6;cldData[1]=yb-.42*ay*rp;cldData[2]=0;cldData[3]=rp;cldData[4]=7.3+pass.i*3.1;cldData[5]=.96*smooth(0,.16,ph);
+    cldData[6]=clamp(.3+pass.pre*.1,0,.6);cldData[7]=1;cldData[8]=ax;cldData[9]=ay;cldData[10]=0;
+    gl.useProgram(CLD.p);const c=CLD.u;gl.uniform2f(c.uRes,W,H);gl.uniform1f(c.uScr,1);gl.uniform1f(c.uPersp,1);gl.uniform2f(c.uLetPx,-9999,-9999);gl.uniform1f(c.uDpr,DPR);gl.uniform1f(c.uDark,dark?1:0);gl.uniform1f(c.uBase,1);
+    cloudLight(c);gl.bindVertexArray(cld.vao);gl.bindBuffer(gl.ARRAY_BUFFER,cld.buf);gl.bufferData(gl.ARRAY_BUFFER,cldData.subarray(0,11),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,1);gl.uniform1f(c.uScr,0);};
+  const fogPass=()=>{if(fogIn<.003||openC>.999)return;gl.useProgram(FOG.p);const f=FOG.u;gl.uniform2f(f.uRes,W,H);gl.uniform2f(f.uCtr,pl.x,pl.y-H*.06);gl.uniform1f(f.uDpr,DPR);
+    gl.uniform1f(f.uIn,fogIn);gl.uniform1f(f.uOpen,openC);gl.uniform1f(f.uT,T);gl.uniform1f(f.uDark,dark?1:0);
+    gl.uniform3fv(f.uFill,mixv(CFILL,dark?[.45,.43,.42]:[1,.93,.82],gold*.35));gl.uniform3fv(f.uFillDk,CFILLDK);gl.uniform3fv(f.uInk,CINK);gl.bindVertexArray(surf);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);};
+  if(paperK>0&&pl.z>0){const w=windLL(lp.lat,lp.lng,SLOT0+prog*SPAN_S),sp=Math.hypot(w.e,w.n),wind=clamp(sp/40,.1,1);
+    let ang,ps;
+    if(chase){const wv=add(scl(eastV(lp.lat,lp.lng),w.e),scl(northV(lp.lat,lp.lng),w.n));ang=clamp(dot3(wv,CH.right)/60,-.5,.5)*.35+.04*Math.sin(T*.9);ps=clamp(W*.19,60,96);}
+    else{const to=mul(VM.rows,toXYZ(lp.lat+.05*w.n/(sp||1),lp.lng+.05*w.e/(sp||1)));const a0=Math.atan2(-(to[1]-letV[1]),to[0]-letV[0]);ang=a0*.15-.12;ps=26+40*paperK;}
+    gl.useProgram(PAP.p);const q=PAP.u;gl.uniform2f(q.uRes,W,H);gl.uniform2f(q.uPos,pl.x,pl.y);gl.uniform2f(q.uSize,ps*.72,ps);
+    gate();fogPass();gl.useProgram(PAP.p);
+    const sp3=chase?sunC:sunV;gl.uniform4f(q.uLt,sp3[0],-sp3[1],sp3[2],Math.max(0,gold*(sE>-.02?1:0)));gl.uniform1f(q.uNightP,nightK);gl.uniform1f(q.uWet,wetN);gl.uniform1f(q.uWSeed,routeKey.charCodeAt(0)*.13);
+    gl.uniform1f(q.uAng,ang);gl.uniform1f(q.uT,T);gl.uniform1f(q.uWind,wind);gl.uniform1f(q.uAlpha,paperK*(1-.8*letIn));gl.uniform1f(q.uDark,dark?1:0);gl.uniform1f(q.uBack,chase?1:0);gl.bindVertexArray(paper.vao);
+    gl.uniform1f(q.uShadow,1);gl.drawElements(gl.TRIANGLES,paper.n,gl.UNSIGNED_SHORT,0);gl.uniform1f(q.uShadow,0);gl.drawElements(gl.TRIANGLES,paper.n,gl.UNSIGNED_SHORT,0);}
+  else{gate();fogPass();}
+  P('paper+dots');
+  /* คำบรรยาย: บอกอากาศของช่วงที่จดหมายอยู่ตอนนี้ */
+  const left=Math.ceil((1-prog)*SPAN_H);
+  capA.textContent=arrived?'จดหมายถึง '+Bp.name+' แล้ว':'จดหมายของคุณกำลังไปหา '+Bp.name;
+  capB.textContent=arrived?'':(left<=1?'อีกไม่ถึงชั่วโมง':'อีก '+left+' ชั่วโมง')+' · '+KIND_WORD[leg.kind]+(leg.pre>=.15?' '+leg.pre+' มม./ชม.':'')+' · '+clockTH(sunMsNow);
+  window.__s={route:routeKey,view:VIEW,wx:WX,fitZ:+fitZ.toFixed(1),fieldKm:Math.round(FIELD.hx*2),streams:streamB.count,clouds:CLOUDS.length,rain:nl,kind:leg.kind,pre:leg.pre,
+    camKm:chase?Math.round(CH.aKm):0,horKm:chase?Math.round(CH.hor*ER):0,letter:[Math.round(pl.x),Math.round(pl.y)],prog:+prog.toFixed(3),zoom:+cam.zoom.toFixed(2),paper:+paperK.toFixed(2),rs:RS,ql:+QL.toFixed(2),fps:PERF.lastAvg?Math.round(1/PERF.lastAvg):0,tm:TM,clock:clockTH(sunMsNow),sunEl:+(Math.asin(clamp(sE,-1,1))*DEG).toFixed(1),gold:+gold.toFixed(2),night:+nightK.toFixed(2),pass:pass?+ph.toFixed(2):-1,passes:PASS.map(q=>+q.pc.toFixed(3)),wet:+WET.mm.toFixed(1),err:gl.getError(),shN:nSh,wxk:+WXK.toFixed(2)};
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

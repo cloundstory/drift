@@ -180,20 +180,7 @@ async function run(){
     }
   });
   await test('service worker owns its caches, ignores error responses and caps wind versions',async()=>{
-    const cache=new Map(),deleted=[],handlers={};
-    const c={put:async(req,res)=>cache.set(req.url||req,res),keys:async()=>[...cache.keys()].map(url=>({url})),
-      delete:async req=>cache.delete(req.url||req),match:async req=>cache.get(req.url||req)};
-    const ctx=vm.createContext({URL,Response,self:{location:{origin:'https://test'},clients:{claim(){}},addEventListener:(k,fn)=>handlers[k]=fn},
-      caches:{open:async()=>c,keys:async()=>['unrelated-cache','letter-wind-v1','letter-wind-v2'],delete:async k=>deleted.push(k)}});
-    vm.runInContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),ctx);
-    let pending; handlers.activate({waitUntil:p=>pending=p}); await pending; assert.deepEqual(deleted,['letter-wind-v1']);
-    ctx.req={url:'https://test/wind/th.bin?v=bad'}; ctx.res=new Response('bad',{status:500});
-    await vm.runInContext('remember(req,res,true)',ctx); assert.equal(cache.size,0);
-    for(let i=0;i<9;i++){ctx.req={url:'https://test/wind/th.bin?v='+i};ctx.res=new Response('fixture');await vm.runInContext('remember(req,res,true)',ctx);}
-    assert.equal(cache.size,4); assert(cache.has('https://test/wind/th.bin?v=8'));
-    for(const url of ['https://test/pencil-world-preview.html','https://test/index.html?qa=living-world-study&renderer=production']){
-      handlers.fetch({request:{method:'GET',url},respondWith(){throw Error('Preview must not enter production cache');}});
-    }
+    assert.equal((await require('./test_pwa.cjs').run({write:false})).passed,true);
   });
   const report={date:'2026-10-05',scope:'Synthetic VM and service-worker fixtures; no real profile or external network',passed,tests:results};
   fs.writeFileSync(path.resolve(root,process.argv[2]||'PHASE0_REGRESSION_RESULTS.json'),JSON.stringify(report,null,2)+'\n');

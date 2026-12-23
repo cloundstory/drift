@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),light=require('./cloud-light.js');
+assert.equal(light.strength(0,100),.78,'some cloud remains in the centre');
+assert.equal(light.strength(100,100),0);assert.equal(light.strength(150,100),0,'outside the circle is untouched');
+for(let d=1;d<=100;d++)assert(light.strength(d,100)<=light.strength(d-1,100),'continuous feathered light');
+for(const r of [0,-1,NaN,Infinity])assert.equal(light.strength(1,r),0);
+const point={x:200,y:300},ops=[],stops=[];
+const ctx={save(){ops.push('save');},restore(){ops.push('restore');},beginPath(){},arc(){},clip(){},createRadialGradient(...args){ops.push(args);return {addColorStop(t,color){stops.push({t,color});}};},fillRect(...args){ops.push(args);}};
+light.illuminate(ctx,point,100,false);assert.deepEqual(point,{x:200,y:300});assert.equal(ops[0],'save');assert.equal(ops.at(-1),'restore');
+assert(ops.filter(Array.isArray).every(a=>a.length===6?a[0]===point.x&&a[1]===point.y:a[0]===100&&a[1]===200&&a[2]===200&&a[3]===200),'light acts only on current centre bounds');
+assert.equal(light.radius(390,500),78);assert(light.radius(1280,800)<=112);
+console.log(JSON.stringify({passed:true,checks:['clouds retained at centre','no modification outside current circle','smooth feathering','no position mutation or stored trail','bounded mobile/desktop radius']}));

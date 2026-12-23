@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{create}=require('./frame-profile.js');
+const profile=create({warmup:2,frames:10});
+for(let i=0;i<12;i++)profile.record('scene-a',1000/60,{total:3,rain:1,wind:1});
+let report=profile.report();assert.equal(report.samples,10);assert.equal(report.status,'complete');assert(Math.abs(report.fps-60)<1e-9);assert.equal(report.cpuMs.total.mean,3);
+for(let i=0;i<30;i++)profile.record('scene-a',100,{total:80});assert.equal(profile.report().samples,10,'completed samples stay bounded');assert.equal(profile.report().cpuMs.total.mean,3);
+profile.record('scene-b',16,{total:2});assert.equal(profile.report().samples,0,'camera/source change restarts warmup');
+profile.record('scene-b',16,{total:2});for(let i=0;i<10;i++)profile.record('scene-b',i===0?51:16,{total:2});
+report=profile.report();assert.equal(report.over50ms,1);assert.equal(report.intervalMs.max,51);assert.equal(report.cpuMs.total.p95,2);assert.equal(report.samples,10);
+profile.reset();assert.equal(profile.report().samples,0);assert.equal(profile.report().status,'warming');
+console.log(JSON.stringify({passed:true,checks:['RAF rate from raw elapsed intervals','warmup excluded','bounded completed sample window','source/camera reset','slow-frame counts and CPU quantiles','visibility reset']}));

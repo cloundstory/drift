@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('function globePaperMotion('),html.indexOf('const mix='));
+const {region,html}=require('./audit_phase0.cjs');
+const source=region('GLOBE_PAPER_MOTION','GLOBE_PAPER_MESH');
 const weather=html.slice(html.indexOf('function wcx('),html.indexOf('const WCX_WORD'));
 const ctx=vm.createContext({clamp:(v,a,b)=>Math.max(a,Math.min(v,b))});vm.runInContext(weather+source,ctx);
 const plain=v=>JSON.parse(JSON.stringify(v));

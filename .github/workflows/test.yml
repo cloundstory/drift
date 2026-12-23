@@ -1,0 +1,34 @@
+name: drift tests
+
+# รัน test ทั้งชุดทุกครั้งที่มีโค้ดเข้า — เพื่อให้ของพังร้องดัง ๆ แทนที่จะเงียบจนผู้ใช้เจอเอง
+# commit แคชลมของบอท (wind.yml) push ด้วย GITHUB_TOKEN ซึ่ง GitHub ไม่ใช้ trigger workflow อื่น
+# งานนี้จึงไม่รันซ้ำ 4 รอบ/วันตามบอท · ส่วน test ที่อ่าน wind/ จริงตรึงเวลาไว้แล้ว แคชเก่าก็ไม่แดง
+on:
+  push:
+  pull_request:
+  workflow_dispatch:        # กดรันเองได้
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true  # push ซ้อนกัน รันแค่ตัวล่าสุดพอ
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15     # ชุดเต็มใช้ราว 1 นาที · test แต่ละตัวโดนตัดที่ 5 นาทีอยู่แล้ว
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # ไม่มี package.json — test ใช้ node builtin ล้วน ไม่มีอะไรต้องติดตั้ง
+      - name: index.html กับ SHELL_REVISION ใน sw.js ต้องตรงกัน
+        run: node tools/embed-pencil-world.cjs --check
+
+      - name: test ทั้งชุด
+        run: node tools/test_all.cjs

@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-05",
+  "scope": "Synthetic VM and service-worker fixtures; no real profile or external network",
+  "passed": 19,
+  "tests": [
+    "all application/study inline scripts parse",
+    "26 studies/previews use memory and cannot clear production storage",
+    "v2 backup roundtrip retains identity, contacts, associations, flags, preferences",
+    "legacy v1 incoming archive and existing-profile merge remain usable",
+    "invalid archive is rejected before changing persisted letters or contacts",
+    "shape-corrupt persisted arrays do not break selectors",
+    "quota failure rolls back persisted import and retains complete session backup",
+    "identity/contact write failures notify and remain exportable in-session",
+    "incoming link remains readable/exportable and warns when persistence fails",
+    "wipe clears owned keys and all derived caches but preserves unrelated origin data",
+    "record overwrite invalidates rain/path caches; insertion is bounded",
+    "plain/compressed ingress bounds reject oversized payload and decompression bomb",
+    "diagnostics redact old/raw bodies, URL fragments and exception text",
+    "HTTP failure never becomes valid data; timeout aborts a stalled request",
+    "manifest is reused while fresh and revalidated after TTL",
+    "origin change ignores old weather response; unknown refresh clears rain and snow",
+    "geocoding aborts old input and ignores responses arriving out of order",
+    "inactive hero callbacks schedule no frame",
+    "service worker owns its caches, ignores error responses and caps wind versions"
+  ]
+}

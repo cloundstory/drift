@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>drift · ตรวจหน้าลูกโลก</title>
+<style>body{margin:0;display:flex;gap:5px;background:#777;height:844px}iframe{width:390px;height:844px;border:0;flex:none}</style>
+<body><script>
+/* หน้าตรวจลูกโลก: แอปจริง (?gl=1) กับจดหมายจำลองใน memory เท่านั้น ไม่เขียน storage
+   ?v=a,b,c = ไฟล์ที่จะเทียบ (ว่าง = แอปจริง) · go([[hm,dark,zoom,lat,lng,wc],…]) วาดทีละจอ คืน GL error */
+const V=(new URLSearchParams(location.search).get('v')||',,').split(',');
+const F=V.map(v=>{const f=document.createElement('iframe');f.src=(v||'../../../index.html')+'?gl=1&v='+Date.now();document.body.append(f);return f;});
+function go(list,frames=90){return F.map((fr,q)=>{const s=list[q]||list[0],[hm,dk,zoom=1,la=13,lo=101,wc=2,to]=s,w=fr.contentWindow;
+  const T=Date.parse('2026-12-21T'+hm+':00+07:00'),t0=w.performance.now();w.Date.now=()=>T+(w.performance.now()-t0);
+  const rain=wc>=95?8:wc>=61?3:0,l=[3,0,18,200,rain,0,0,25,wc];
+  w.__check={id:'g'+hm+wc+(to||''),dir:'out',s:T-4.5*3600000,th:12,lo:-1,ct:0,lg:[l,l,l,l],f:{la:13.69,lo:101.07,n:'ฉะเชิงเทรา'},t:{la:to?to[0]:18.79,lo:to?to[1]:98.98,n:'เชียงใหม่',p:'ทดสอบ'}};
+  return w.eval(`try{closeSheet(false)}catch(e){};if(VIEW_CHASE)chaseOff();store.letters=()=>[window.__check];schemePref=()=>'${dk?'dark':'light'}';syncScheme();pickLetter(window.__check);
+    G.rotX=${la}*Math.PI/180;G.rotY=${lo}*Math.PI/180;G.target=null;G.vX=G.vY=0;G.zoom=G.zTarget=${zoom}||G.zTarget;G.R=G.R0*G.zoom;for(let i=0;i<${frames};i++)renderGlobe(1/60);[G.CX,G.CY,G.R,G.zoom,G.rotX.toFixed(2),G.rotY.toFixed(2)].join('/')`);}).join(' | ');}
+</script>

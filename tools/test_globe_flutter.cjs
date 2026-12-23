@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('function globePaperMotion('),html.indexOf('/* ร่องรอยฝน —'));
+const {region}=require('./audit_phase0.cjs');
+const source=region('GLOBE_PAPER_MOTION','GLOBE_PAPER_MESH','GLOBE_PAPER_FLUTTER');
 function load(source){const ctx=vm.createContext({clamp:(v,a,b)=>Math.max(a,Math.min(v,b))});vm.runInContext(source,ctx);return ctx;}
 const current=load(source),before=load(fs.readFileSync('tools/fixtures/flutter-before.js','utf8'));
 const plain=v=>JSON.parse(JSON.stringify(v));

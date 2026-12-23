@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>drift · ทดลองภาพ ก่อน/หลัง</title>
+<style>
+html,body{margin:0;height:100%;background:#222;color:#eee;font:13px/1.35 system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+iframe{flex:1;border:0;width:100%;min-height:0}
+.row{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;flex:none}
+.row button{flex:none;min-height:40px;padding:0 12px;border:1px solid #666;border-radius:8px;background:#333;color:#eee;font:inherit}
+.row button.on{background:#d9b45a;color:#222}
+#out{flex:none;padding:4px 10px calc(6px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+.row{padding-block:3px}.clean .row,.clean #out{display:none}
+</style>
+<iframe id="app"  title="drift"></iframe>
+<div id="looks" class="row"></div>
+<div id="times" class="row"></div>
+<div id="bar" class="row"></div>
+<div id="out">กำลังโหลด…</div>
+<script>
+/* หน้าทดลองภาพ: ใช้ renderer ที่ build_look.py สร้างจาก tools/gl-chase.js เปิด/ปิดได้ทีละชั้น · ?clean=1 ซ่อนแถบ · ?off=bank,wind ปิดชั้น
+   ฐานเดิมจากหน้าตรวจเฟส ② : ครอบแอปจริง (?gl=1) ด้วยจดหมายจำลองใน memory เท่านั้น — ไม่เขียน storage ไม่ส่งอะไรออก
+   ตั้ง Date.now ของ iframe เอง จึงเลือกกลางวัน/กลางคืนได้ · ?s=<เลขฉาก> เปิดฉากนั้นเลย */
+const DAY='2026-12-21T04:00:00Z',NIGHT='2026-12-21T16:00:00Z';   /* 11:00 / 23:00 เวลาไทย */
+/* leg = [dur,hold,spd,dir,rain,kind,sev,gst,wc] */
+const leg=(wc,o={})=>{const l=[3,o.hold||0,18,200,o.rain||0,0,o.sev||0,o.gst||25];if(wc!=null)l.push(wc);return l;};
+const SCENES=[
+  ['ฟ้าโล่ง 0',leg(0)],['เมฆก้อน 2',leg(2)],['ครึ้ม 3',leg(3)],['ฝน 61',leg(61,{rain:2})],
+  ['ฝนหนัก 65',leg(65,{rain:12})],['พายุ 95',leg(95,{rain:8,gst:60})],
+  ['ติดพายุ',leg(95,{rain:8,gst:70,hold:4,sev:3}),{h:4}],['กลางคืน 2',leg(2),{night:1}],
+  ['กลางคืน พายุ',leg(95,{rain:8,gst:60}),{night:1}],['ลิงก์เก่า',leg(null)],['เคลือบ+ฝน',leg(65,{rain:12}),{ct:2}],
+  ['ข้ามอ่าวไทย',leg(2),{f:{la:12.57,lo:99.96,n:'หัวหิน'},t:{la:12.24,lo:102.51,n:'ตราด',p:'ทดสอบ'},h:6}]];
+const app=document.getElementById('app'),bar=document.getElementById('bar'),out=document.getElementById('out');
+const Q=new URLSearchParams(location.search);if(Q.get('clean'))document.body.classList.add('clean');
+const LAYERS=[['bank','เมฆขอบฟ้า'],['wind','ริ้วลม'],['ground','พื้น+ทะเล'],['light','แสงสี'],['paper','กระดาษ']],LOOK={};
+LAYERS.forEach(([k])=>LOOK[k]=(Q.get('off')||'').split(',').includes(k)||Q.get('off')==='all'?0:1);
+const TIMES=[['ตามฉาก',null],['เช้า 6:40','06:40'],['เที่ยง','12:00'],['บ่าย 16:30','16:30'],['เย็น 17:35','17:35'],['กลางคืน 21:00','21:00']];let time=TIMES.find(t=>t[1]===Q.get('t'))||TIMES[0],scheme=Q.get('dark');
+let cur=-1,times=[],last=0,errs=[];
+const run=code=>app.contentWindow.eval(code);
+/* วาดล่วงหน้า n เฟรมทันที ให้แสง ความเปียก และริ้วลมนิ่งก่อนถ่ายภาพ */
+const settle=(n=240)=>run(`(()=>{const c=chaseLetter();if(!c||!CHASE.r)return 0;let t=performance.now();for(let i=0;i<${n};i++)CHASE.r.draw(chaseInput(c,t+=16.7));return CHASE.cv.getContext('webgl2').getError()})()`);
+function show(i){
+  const [,l,o={}]=SCENES[i],h=o.h||4.5,t=Date.parse(time[1]?'2026-12-21T'+time[1]+':00+07:00':o.night?NIGHT:DAY),dk=scheme!=null?scheme==='1':o.night||time[1]==='21:00';
+  const L={id:'check'+i,dir:'out',s:t-h*3600000,th:12+4*(l[1]||0),lo:-1,ct:o.ct||0,lg:[l,l,l,l],
+    f:o.f||{la:13.69,lo:101.07,n:'ฉะเชิงเทรา'},t:o.t||{la:18.79,lo:98.98,n:'เชียงใหม่',p:'ทดสอบ'}};
+  const w=app.contentWindow,t0=w.performance.now();w.__check=L;w.Date.now=()=>t+(w.performance.now()-t0);
+  run(`closeSheet(false);if(VIEW_CHASE)chaseOff();store.letters=()=>[window.__check];schemePref=()=>'${dk?'dark':'light'}';syncScheme();pickLetter(window.__check);
+    if(!VIEW_CHASE){syncView();chaseOn();}`);
+  cur=i;times=[];[...bar.children].forEach((b,j)=>b.classList.toggle('on',j===i));
+}
+SCENES.forEach(([n],i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);bar.append(b);});
+function chips(){looks.replaceChildren();timesEl.replaceChildren();
+  const b=(p,t,on,f)=>{const e=document.createElement('button');e.textContent=t;e.classList.toggle('on',!!on);e.onclick=f;p.append(e);};
+  const all=LAYERS.every(([k])=>LOOK[k]),none=LAYERS.every(([k])=>!LOOK[k]);
+  b(looks,'ก่อน',none,()=>{LAYERS.forEach(([k])=>LOOK[k]=0);chips();});b(looks,'หลัง',all,()=>{LAYERS.forEach(([k])=>LOOK[k]=1);chips();});
+  LAYERS.forEach(([k,n])=>b(looks,n,LOOK[k],()=>{LOOK[k]=LOOK[k]?0:1;chips();}));
+  TIMES.forEach(t=>b(timesEl,t[0],t===time,()=>{time=t;chips();show(cur);}));
+  b(timesEl,'สลับธีม',scheme!=null,()=>{scheme=run('schemeNow')?'0':'1';chips();show(cur);});}
+const looks=document.getElementById('looks'),timesEl=document.getElementById('times');
+async function inject(w){
+  const raw=(await (await fetch('../paper/landmask.b64')).text()).trim();
+  LOOK.land=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(raw),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  w.LOOK=LOOK;await new Promise((ok,no)=>{const e=w.document.createElement('script');e.src=new URL('gl-chase-look.js',location.href)+'?'+Date.now();e.onload=ok;e.onerror=no;w.document.head.append(e);});
+}
+app.onload=()=>setTimeout(async()=>{
+  const w=app.contentWindow;await inject(w);chips();w.addEventListener('error',e=>errs.push(e.message));w.addEventListener('unhandledrejection',e=>errs.push(String(e.reason)));
+  if(run('GL_VIEW')!==true){out.textContent='แอปไม่เปิดโหมด GL';return;}
+  show(+(new URLSearchParams(location.search).get('s')||1));
+  const tick=n=>{if(last)times.push(n-last);last=n;if(times.length>180)times.shift();w.requestAnimationFrame(tick);};w.requestAnimationFrame(tick);
+  setInterval(()=>{if(!times.length)return;
+    const s=[...times].sort((a,b)=>a-b),at=q=>(1000/s[Math.floor((s.length-1)*q)]).toFixed(0);
+    out.textContent=`${SCENES[cur][0]} · ${run('VIEW_CHASE')?'ตามหลัง':'มุมบน'} · กลาง ${at(.5)} fps · ช่วงช้าสุด 5% ${at(.95)} fps · ${w.innerWidth}×${w.innerHeight} @${Math.min(w.devicePixelRatio,2)}${errs.length?' · error '+errs.length+': '+errs[0]:''}`;
+  },500);
+},1500);
+app.src='../../../index.html?gl=1&v='+Date.now();   /* never a stale app from the HTTP cache */
+</script>
+</html>

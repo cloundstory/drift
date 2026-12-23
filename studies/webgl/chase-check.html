@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>drift · ตรวจมุมตามหลัง</title>
+<style>
+html,body{margin:0;height:100%;background:#222;color:#eee;font:13px/1.35 system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+iframe{flex:1;border:0;width:100%;min-height:0}
+#bar{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;flex:none}
+#bar button{flex:none;min-height:40px;padding:0 12px;border:1px solid #666;border-radius:8px;background:#333;color:#eee;font:inherit}
+#bar button.on{background:#d9b45a;color:#222}
+#out{flex:none;padding:4px 10px calc(6px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+</style>
+<iframe id="app" title="drift"></iframe>
+<div id="bar"></div>
+<div id="out">กำลังโหลด…</div>
+<script>
+/* หน้าตรวจเฟส ② : ครอบแอปจริง (?gl=1) ด้วยจดหมายจำลองใน memory เท่านั้น — ไม่เขียน storage ไม่ส่งอะไรออก
+   ตั้ง Date.now ของ iframe เอง จึงเลือกกลางวัน/กลางคืนได้ · ?s=<เลขฉาก> เปิดฉากนั้นเลย */
+const DAY='2026-12-21T04:00:00Z',NIGHT='2026-12-21T16:00:00Z';   /* 11:00 / 23:00 เวลาไทย */
+/* leg = [dur,hold,spd,dir,rain,kind,sev,gst,wc] */
+const leg=(wc,o={})=>{const l=[3,o.hold||0,18,200,o.rain||0,0,o.sev||0,o.gst||25];if(wc!=null)l.push(wc);return l;};
+const SCENES=[
+  ['ฟ้าโล่ง 0',leg(0)],['เมฆก้อน 2',leg(2)],['ครึ้ม 3',leg(3)],['ฝน 61',leg(61,{rain:2})],
+  ['ฝนหนัก 65',leg(65,{rain:12})],['พายุ 95',leg(95,{rain:8,gst:60})],
+  ['ติดพายุ',leg(95,{rain:8,gst:70,hold:4,sev:3}),{h:4}],['กลางคืน 2',leg(2),{night:1}],
+  ['กลางคืน พายุ',leg(95,{rain:8,gst:60}),{night:1}],['ลิงก์เก่า',leg(null)],['เคลือบ+ฝน',leg(65,{rain:12}),{ct:2}],
+  ['ข้ามอ่าวไทย',leg(2),{f:{la:12.57,lo:99.96,n:'หัวหิน'},t:{la:12.24,lo:102.51,n:'ตราด',p:'ทดสอบ'},h:6}]];
+const app=document.getElementById('app'),bar=document.getElementById('bar'),out=document.getElementById('out');
+let cur=-1,times=[],last=0,errs=[];
+const run=code=>app.contentWindow.eval(code);
+function show(i){
+  const [,l,o={}]=SCENES[i],h=o.h||4.5,t=Date.parse(o.night?NIGHT:DAY);
+  const L={id:'check'+i,dir:'out',s:t-h*3600000,th:12+4*(l[1]||0),lo:-1,ct:o.ct||0,lg:[l,l,l,l],
+    f:o.f||{la:13.69,lo:101.07,n:'ฉะเชิงเทรา'},t:o.t||{la:18.79,lo:98.98,n:'เชียงใหม่',p:'ทดสอบ'}};
+  const w=app.contentWindow,t0=w.performance.now();w.__check=L;w.Date.now=()=>t+(w.performance.now()-t0);
+  run(`closeSheet(false);if(VIEW_CHASE)chaseOff();store.letters=()=>[window.__check];schemePref=()=>'${o.night?'dark':'light'}';syncScheme();pickLetter(window.__check);
+    if(!VIEW_CHASE){syncView();chaseOn();}`);
+  cur=i;times=[];[...bar.children].forEach((b,j)=>b.classList.toggle('on',j===i));
+}
+SCENES.forEach(([n],i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);bar.append(b);});
+app.onload=()=>setTimeout(()=>{
+  const w=app.contentWindow;w.addEventListener('error',e=>errs.push(e.message));w.addEventListener('unhandledrejection',e=>errs.push(String(e.reason)));
+  if(run('GL_VIEW')!==true){out.textContent='แอปไม่เปิดโหมด GL';return;}
+  show(+(new URLSearchParams(location.search).get('s')||1));
+  const tick=n=>{if(last)times.push(n-last);last=n;if(times.length>180)times.shift();w.requestAnimationFrame(tick);};w.requestAnimationFrame(tick);
+  setInterval(()=>{if(!times.length)return;
+    const s=[...times].sort((a,b)=>a-b),at=q=>(1000/s[Math.floor((s.length-1)*q)]).toFixed(0);
+    out.textContent=`${SCENES[cur][0]} · ${run('VIEW_CHASE')?'ตามหลัง':'มุมบน'} · กลาง ${at(.5)} fps · ช่วงช้าสุด 5% ${at(.95)} fps · ${w.innerWidth}×${w.innerHeight} @${Math.min(w.devicePixelRatio,2)}${errs.length?' · error '+errs.length+': '+errs[0]:''}`;
+  },500);
+},1500);
+app.src='../../index.html?gl=1&v='+Date.now();   /* never a stale app from the HTTP cache */
+</script>
+</html>

@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-05",
+  "scope": "Synthetic render clock and scene fixtures; not physical-device FPS measurements",
+  "passed": 15,
+  "tests": [
+    "start is idempotent and maintains exactly one continuous RAF",
+    "hidden cancels RAF; visual clock survives resume without accumulating hidden time",
+    "initially hidden page schedules no animation until shown",
+    "visual delta is capped and does not become negative",
+    "30/60/120 Hz advance the same visual time",
+    "stop from within a frame prevents a new callback",
+    "scene dispatch draws one owner and no duplicate globe under a hero",
+    "camera inertia and smoothing have matching rates at 30/60/120 Hz",
+    "paper motion uses elapsed delta and stays still while writing or reduced",
+    "candle follows known wind at the same rate and stays neutral for reduced/unknown wind",
+    "keyboard release hold integrates elapsed time and clears when input is released",
+    "reduced arrival requires pickup; reduced release and loss complete once without 3D drawing",
+    "hero replacement cancels previous callback and held input",
+    "no hero/paper/candle callback owns a continuous RAF or wall-clock scene timer",
+    "journey arrival still uses wall clock while visual clock is paused"
+  ]
+}

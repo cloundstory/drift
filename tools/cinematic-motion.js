@@ -51,32 +51,10 @@
      if(flowing){s.x*=.57;s.y*=.76;s.z*=.76;s.ry*=.86;}
      return {...s,phase:q<.14?'edge':q<.32?'lift':q<.75?'glide':q<.82?'cut':'world'};
    }
-   if(scene==='arrival'){
-     const d=flowing?6.4:8.0,q=t/d;
-     const end={x:.035,y:.21,z:0,rx:PI/2+.15,ry:.025,rz:-.09,curl:.025,wind:0,shadow:.62,contact:1};
-     const far={x:-.16,y:-.27,z:1900,rx:1.08,ry:-.22,rz:-.22,curl:.26,wind:.18+w*.16};
-     const s=keys(q,[
-       [0,{...far,world:1,op:0,zoom:1.10}],
-       [.14,{...far,world:1,op:0,zoom:1.20}],
-       [.22,far],
-       [.44,{x:.15,y:-.11,z:850,rx:1.28,ry:.27,rz:.17,curl:.22,wind:.16+w*.20}],
-       [.67,{x:-.055,y:.10,z:170,rx:1.44,ry:-.12,rz:-.13,curl:.14,wind:.13+w*.11,shadow:.25}],
-       [.84,{...end,curl:.08,wind:.045,shadow:.56}],
-       [.92,end],[1,end]
-     ]);
-     // A damped flex after contact is applied to the edge, never to a floating
-     // sheet center. At rest there is no sinusoidal bobbing above the surface.
-     if(q>=.84&&q<.92){const u=(q-.84)/.08;s.curl+=.06*Math.exp(-u*5)*Math.sin(u*10)*(1-u);}
-     if(flowing){const track=1-ease((q-.67)/.17);s.x*=1-.42*track;s.z*=1-.10*track;s.rz*=1-.12*track;}
-     if(pick>0){
-       const e=ease(pick);for(const k of ['x','y','z','rx','ry','rz','curl','shadow','contact'])s[k]=mix(end[k],k==='rx'?-.035:k==='ry'?.025:k==='curl'?.04:0,e);
-       s.wind=.02*(1-e);s.op=1;s.world=0;
-       return {...s,phase:pick>=1?'read':'pick'};
-     }
-     return {...s,phase:q<.14?'world':q<.22?'approach':q<.67?'glide':q<.84?'descend':q<.92?'contact':'wait'};
-   }
+   if(scene==='arrival')return arrival.sample(t,speed,pick,reduced,direction);
    return {...base,phase:'hold'};
  }
+ const arrival=typeof module!=='undefined'&&module.exports?require('./arrival-choreography.js'):root.DriftArrival;
  const {releaseFrame,releaseTransition}=typeof module!=='undefined'&&module.exports?require('./release-choreography.js'):root.DriftRelease;
  const api={sample,duration,ease,releaseFrame,releaseTransition};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DriftCinema=api;

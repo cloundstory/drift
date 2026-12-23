@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>drift — ลายมือ</title>
+<meta name="claude:search" content="A study page for a slow-letter app where each writer draws their own alphabet by finger, Thai and English, up to three versions of each character. Typing a letter then sets it in the writer's handwriting on paper, picking a different version each time, stacking Thai vowels and tone marks, and falling back to a normal font for characters not drawn yet. Shows how many bytes the handwriting would add to a shared link. Similar to a handwriting font maker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--sky1:#f0ece2;--sky2:#e2e5e3;--glow:rgba(232,196,128,.30);--ink:#5b606b;--soft:#8a8f99;--pencil:#4c515c;--paper:#f6f2e8;--pill:rgba(255,255,255,.55);--pillb:rgba(150,128,90,.35);--on:rgba(198,154,84,.8);--gold:#b48a4a;--line:rgba(91,96,107,.18);--halo:rgba(240,236,226,.9);--shadow:rgba(60,56,48,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--sky1:#202735;--sky2:#303747;--glow:rgba(198,161,102,.16);--ink:#c9ccd2;--soft:#8d93a0;--pencil:#d3d6dc;--paper:#2a3140;--pill:rgba(40,46,60,.6);--pillb:rgba(198,161,102,.35);--gold:#c9a469;--line:rgba(201,204,210,.16);--halo:rgba(32,39,53,.95);--shadow:rgba(0,0,0,.35)}}
+:root[data-theme=dark]{color-scheme:dark;--sky1:#202735;--sky2:#303747;--glow:rgba(198,161,102,.16);--ink:#c9ccd2;--soft:#8d93a0;--pencil:#d3d6dc;--paper:#2a3140;--pill:rgba(40,46,60,.6);--pillb:rgba(198,161,102,.35);--gold:#c9a469;--line:rgba(201,204,210,.16);--halo:rgba(32,39,53,.95);--shadow:rgba(0,0,0,.35)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--sky1)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 "Noto Serif Thai","Sukhumvit Set",Georgia,serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(120% 60% at 85% 8%,var(--glow),transparent 60%),radial-gradient(90% 50% at 10% 95%,var(--glow),transparent 65%),linear-gradient(150deg,var(--sky1),var(--sky2));background-attachment:fixed;transition:background .6s,color .6s}
+header{padding:calc(env(safe-area-inset-top) + 16px) 18px 4px;display:flex;align-items:center;justify-content:space-between;max-width:760px;margin:0 auto}
+.logo{font:15px Georgia,serif;letter-spacing:.42em;color:var(--soft)}
+.round{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;font-size:16px;line-height:1}
+.cap{text-align:center;padding:10px 18px 2px;text-shadow:0 0 10px var(--halo),0 0 3px var(--halo)}
+.cap .a{font-size:17px;letter-spacing:.06em}
+.cap .b{font-size:12.5px;color:var(--soft);margin-top:4px}
+nav{position:sticky;top:0;z-index:5;padding:10px 16px 8px;display:flex;justify-content:center;gap:8px}
+nav::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(var(--sky1) 55%,transparent);opacity:.92}
+main{max-width:760px;margin:0 auto;padding:6px 16px calc(env(safe-area-inset-bottom) + 34px)}
+button{font:inherit;font-size:14px;color:var(--soft);background:var(--pill);border:1px solid var(--pillb);border-radius:22px;min-height:40px;padding:0 15px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:border-color .3s,color .3s}
+button[aria-pressed=true]{color:var(--ink);border-color:var(--on)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:1px solid var(--on);outline-offset:3px}
+p{margin:0 0 10px}
+.muted{color:var(--soft);font-size:13px}
+.chips{display:flex;gap:7px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;font-size:13px;min-height:36px;padding:0 13px}
+#vWrite .chips{justify-content:safe center}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:12px 10px;margin:6px 0 22px}
+.tile{position:relative;padding:0;border:0;border-radius:3px;aspect-ratio:1/1.12;background:var(--paper);overflow:hidden;box-shadow:0 1px 2px var(--shadow),0 6px 14px -8px var(--shadow);-webkit-backdrop-filter:none;backdrop-filter:none;transform:rotate(var(--r,0deg))}
+.tile canvas{position:absolute;inset:0;width:100%;height:100%}
+.tile b{position:absolute;left:6px;top:3px;font-weight:300;font-size:13px;color:var(--soft);font-family:system-ui,-apple-system,"Sukhumvit Set",sans-serif}
+.tile i{position:absolute;right:6px;bottom:4px;font-style:normal;font-size:10.5px;color:var(--gold);letter-spacing:.04em}
+.tile.done::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--on);opacity:.7}
+.tile.test{opacity:.78}
+.tile.test i{color:var(--soft)}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.tools button{font-size:13px}
+textarea{width:100%;font:16px/1.7 "Noto Serif Thai","Sukhumvit Set",Georgia,serif;color:var(--ink);background:var(--pill);border:1px solid var(--pillb);border-radius:16px;padding:12px 14px;resize:vertical;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px;text-align:center}
+.row b{font:500 14px Georgia,serif;letter-spacing:.18em;color:var(--ink)}
+#paperWrap{margin:10px 2px 16px;border-radius:2px;box-shadow:0 1px 2px var(--shadow),0 18px 40px -18px var(--shadow);transform:rotate(-.25deg)}
+#paper{display:block;width:100%}
+#missing button{font-size:16px;min-width:42px;padding:0 10px;font-family:system-ui,-apple-system,"Sukhumvit Set",sans-serif}
+#missingNote{text-align:center}
+.size{margin-top:18px;padding-top:4px}
+.size h2,.writeHead h2{font:400 16px/1.4 "Noto Serif Thai","Sukhumvit Set",Georgia,serif;letter-spacing:.05em;text-align:center;margin:0 0 12px;text-shadow:0 0 10px var(--halo)}
+.bars{display:grid;gap:12px}
+.bar .lab{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.bar .lab span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.bar .track{height:1px;background:var(--line);margin-top:6px;position:relative}
+.bar .fill{position:absolute;left:0;top:-1px;height:3px;background:var(--gold);border-radius:2px;opacity:.85}
+.bar.text .fill{background:var(--soft)}
+.bar small{display:block;color:var(--soft);font-size:12px;margin-top:4px}
+.foot{text-align:center;font-size:10.5px;color:var(--soft);opacity:.8;margin-top:26px;font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif}
+#sheet{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 12px);overscroll-behavior:contain;
+  background:radial-gradient(120% 60% at 85% 8%,var(--glow),transparent 60%),linear-gradient(150deg,var(--sky1),var(--sky2))}
+#sheet.open{display:flex}
+.sheetTop{display:flex;align-items:center;gap:10px}
+#sChar{font:300 34px/1.1 system-ui,-apple-system,"Sukhumvit Set",Thonburi,sans-serif;min-width:52px;text-align:center;color:var(--ink)}
+#sPos{color:var(--soft);font-size:13px;flex:1;letter-spacing:.08em}
+#sHint{font-size:13px;color:var(--soft);margin:6px 0 8px;min-height:22px;text-align:center;text-shadow:0 0 8px var(--halo)}
+#slots{display:flex;gap:10px;margin-bottom:10px}
+#slots button{flex:1;position:relative;height:62px;border-radius:3px;padding:0;overflow:hidden;background:var(--paper);border:0;box-shadow:0 1px 2px var(--shadow);-webkit-backdrop-filter:none;backdrop-filter:none}
+#slots button[aria-pressed=true]{box-shadow:0 0 0 1px var(--on),0 1px 2px var(--shadow)}
+#slots canvas{position:absolute;inset:0;width:100%;height:100%}
+#slots span{position:absolute;left:7px;top:2px;font-size:11px;color:var(--soft)}
+#padBox{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+/* No double-tap zoom anywhere (pinch still works outside the pad); the pad takes every touch itself. */
+html,body,body *{touch-action:manipulation}
+#pad{touch-action:none;border-radius:2px;background:var(--paper);box-shadow:0 1px 2px var(--shadow),0 18px 40px -18px var(--shadow);max-width:100%;max-height:100%;aspect-ratio:1.3/1.5;height:100%;width:auto}
+@media (max-aspect-ratio:13/17){#pad{width:100%;height:auto}}
+.sheetBot{display:flex;gap:8px;margin-top:12px}
+.sheetBot button{flex:1;padding:0 6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><span class="logo">drift</span><button id="bTheme" class="round" title="สว่าง/มืด" aria-label="สลับสว่างหรือมืด">◐</button></header>
+<div class="cap"><div class="a">ลายมือของคุณ</div><div class="b">เขียนไว้ครั้งเดียว ทุกฉบับที่ฝากไปกับลมจะเป็นลายมือคุณ</div></div>
+<nav><button id="tWrite" aria-pressed="true">เขียนตัวอักษร</button><button id="tLetter" aria-pressed="false">ลองพิมพ์จดหมาย</button></nav>
+<main>
+<section id="vWrite">
+  <div class="writeHead">
+    <p class="muted">แตะตัวไหนก็ได้แล้วเขียนด้วยนิ้ว ตัวละ 1–3 แบบ ตัวที่ยังไม่ได้เขียนจะใช้ฟอนต์ปกติ</p>
+    <h2 id="progress">เขียนแล้ว 0 ตัว</h2>
+  </div>
+  <div class="chips" id="groups"></div>
+  <div id="grid"></div>
+  <div class="tools">
+    <button id="fillTest">เติมตัวทดสอบจากฟอนต์</button>
+    <button id="clearTest">ลบตัวทดสอบ</button>
+    <button id="clearAll">ลบลายมือทั้งหมด</button>
+  </div>
+  <p class="muted" id="testNote" style="margin-top:10px">ตัวทดสอบคือเส้นที่ดึงจากฟอนต์ในเครื่อง ไว้ลองการวางสระก่อนเขียนเองครบ ช่องที่เป็นตัวทดสอบมีขอบเส้นประ เขียนทับเมื่อไหร่ก็กลายเป็นลายมือคุณ</p>
+</section>
+<section id="vLetter" hidden>
+  <textarea id="text" rows="4" aria-label="ข้อความในจดหมาย"></textarea>
+  <div class="chips" id="samples"></div>
+  <div class="row"><span>ฉบับ <b id="lid"></b></span><button id="newId">สุ่มฉบับใหม่</button><span class="muted">ฉบับเดียวกันจะออกมาเหมือนเดิมทุกครั้ง ทั้งคนเขียนและคนรับ</span></div>
+  <div id="paperWrap"><canvas id="paper"></canvas></div>
+  <div id="missingBox"><p class="muted" id="missingNote"></p><div class="chips" id="missing"></div></div>
+  <div class="size"><h2 id="sizeHead">ขนาดที่เพิ่มในลิงก์</h2><div class="bars" id="bars"></div><p class="muted" id="sizeNote" style="margin-top:10px"></p></div>
+</section>
+<p class="foot">ลายมือเก็บไว้ในเครื่องนี้ · หน้าทดลอง ยังไม่ส่งจริง</p>
+</main>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-label="เขียนตัวอักษร">
+  <div class="sheetTop"><button id="sClose">เสร็จ</button><span id="sChar"></span><span id="sPos"></span><button id="sGhost" aria-pressed="true">เงาตัวอักษร</button></div>
+  <div id="sHint"></div>
+  <div id="slots"></div>
+  <div id="padBox"><canvas id="pad"></canvas></div>
+  <div class="sheetBot"><button id="sPrev" aria-label="ตัวก่อนหน้า">‹ ก่อน</button><button id="sUndo">ย้อนเส้น</button><button id="sClear">ล้างแบบนี้</button><button id="sNext" aria-label="ตัวถัดไป">ถัดไป ›</button></div>
+</div>
+
+<script>
+{
+/*CORE*/
+const FONT='system-ui,-apple-system,"Sukhumvit Set",Thonburi,"Noto Sans Thai",Loma,sans-serif';
+// Glyph space, in em. Baseline y=0, top of Thai consonants / Latin x-height y=-0.5.
+const CELL={x0:-.15,x1:1.15,y0:-1.05,y1:.45};
+const TOP=-.5, Q=160, SB=.07, GAP=.035, GH_X=.2, SPACE=.3, LH=1.85;
+const TH_CONS=[...'กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮฤฦ'];
+const ABOVE=new Set([...'\u0E31\u0E34\u0E35\u0E36\u0E37\u0E47\u0E4D']);
+const TONE=new Set([...'\u0E48\u0E49\u0E4A\u0E4B\u0E4C']);
+const BELOW=new Set([...'\u0E38\u0E39\u0E3A']);
+const AM='\u0E33', NIK='\u0E4D', AA='\u0E32';
+const kindOf=c=>ABOVE.has(c)?'above':TONE.has(c)?'tone':BELOW.has(c)?'below':'spacing';
+const isMark=c=>kindOf(c)!=='spacing';
+const GROUPS=[
+  {name:'พยัญชนะ',chars:TH_CONS},
+  {name:'สระ',chars:[...'ะา',NIK,...'เแโใไๅ','\u0E34','\u0E35','\u0E36','\u0E37','\u0E31','\u0E47','\u0E38','\u0E39']},
+  {name:'วรรณยุกต์',chars:[...'\u0E48\u0E49\u0E4A\u0E4B\u0E4C']},
+  {name:'ๆ ฯ และเครื่องหมาย',chars:[...'ๆฯ.,?!-"\'():']},
+  {name:'a–z',chars:[...'abcdefghijklmnopqrstuvwxyz']},
+  {name:'A–Z',chars:[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']},
+  {name:'0–9',chars:[...'0123456789']}
+];
+const ALL=GROUPS.flatMap(g=>g.chars);
+
+const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const mulberry=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+function makeCore(store,FM,measureFontEm){
+  // FM.ghr: right edge (em) of the faint ก that marks are drawn against.
+  const cache=new Map();
+  const variants=c=>(store.g[c]||[]).map((v,i)=>v&&v.s&&v.s.length?i:-1).filter(i=>i>=0);
+  const has=c=>variants(c).length>0;
+  const dirty=c=>{for(const k of [...cache.keys()])if(k.split('\u0001')[0]===c)cache.delete(k)};
+  function prep(c,i){
+    const k=c+'\u0001'+i;let p=cache.get(k);if(p)return p;
+    const s=store.g[c][i].s;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const dense=[];
+    for(const st of s){
+      for(let j=0;j<st.length;j+=2){const x=st[j],y=st[j+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+        if(j>=2){const px=st[j-2],py=st[j-1],n=Math.ceil(Math.hypot(x-px,y-py)/.02);for(let q=1;q<n;q++)dense.push([px+(x-px)*q/n,py+(y-py)*q/n])}
+        dense.push([x,y])}
+    }
+    p={s,minX:x0,maxX:x1,minY:y0,maxY:y1,dense};cache.set(k,p);return p;
+  }
+  function clusterize(text){
+    const out=[];let cur=null,i=0;
+    for(const c of text){
+      const at=i;i+=c.length;
+      if(c==='\n'||c==='\r'){if(c==='\n')out.push({nl:1,at});cur=null;continue}
+      if(c===' '||c==='\t'||c==='\u00A0'){out.push({sp:1,at});cur=null;continue}
+      if(c===AM){
+        if(cur&&cur.base&&!cur.am){cur.above.push(NIK);cur.am=1;cur.src+=c}
+        else{cur={base:null,above:[],tone:[],below:[],src:c,am:0,at};out.push(cur)}
+        continue}
+      const k=kindOf(c);
+      if(k!=='spacing'){
+        if(!cur||(cur.am&&k!=='tone')){cur={base:null,above:[],tone:[],below:[],src:'',am:0,at};out.push(cur)}
+        (k==='above'?cur.above:k==='tone'?cur.tone:cur.below).push(c);cur.src+=c;continue}
+      cur={base:c,above:[],tone:[],below:[],src:c,am:0,at};out.push(cur);
+    }
+    return out;
+  }
+  const glyphsOf=cl=>[cl.base,...cl.above,...cl.tone,...cl.below,...(cl.am?[AA]:[])];
+  const isHand=cl=>cl.base!==null&&glyphsOf(cl).every(has);
+  const bbox=(p,ox,oy)=>({x0:p.minX+ox,x1:p.maxX+ox,y0:p.minY+oy,y1:p.maxY+oy});
+  const inX=(pts,b)=>pts.filter(q=>q[0]>b.x0-GAP&&q[0]<b.x1+GAP);
+
+  // Place one handwritten cluster. Returns pieces relative to the pen and the advance.
+  function handCluster(cl,pick){
+    const pieces=[],b=pick(cl.base),bp=prep(b.c,b.i);
+    const bx=SB-bp.minX;pieces.push({...b,ox:bx,oy:0});
+    const right=bx+bp.maxX;let w=right+SB;
+    const pts=bp.dense.map(q=>[q[0]+bx,q[1]]);
+    const up=[],notes=[];
+    for(const m of [...cl.above,...cl.tone]){
+      const g=pick(m),p=prep(g.c,g.i);let ox=right-FM.ghr,oy=0,bb=bbox(p,ox,oy);
+      // tall consonants (ป ฝ ฟ ฬ): slide the mark left of the ascender, as Thai fonts do
+      const tall=inX(pts,bb).filter(q=>q[1]<TOP-.07);
+      if(tall.length){const tx=Math.min(...tall.map(q=>q[0])),ty=Math.min(...tall.map(q=>q[1]));
+        if(bb.y1>ty-GAP&&bb.x1>tx-GAP){ox-=bb.x1-(tx-GAP);bb=bbox(p,ox,oy);notes.push('shiftLeft')}}
+      const under=inX(pts,bb);
+      if(under.length){const ty=Math.min(...under.map(q=>q[1]));if(bb.y1>ty-GAP){oy-=bb.y1-(ty-GAP);bb=bbox(p,ox,oy);notes.push('raiseBase')}}
+      // tone mark over an upper vowel goes up a level
+      for(const o of up)if(bb.x0<o.x1+GAP&&bb.x1>o.x0-GAP&&bb.y1>o.y0-GAP){oy-=bb.y1-(o.y0-GAP);bb=bbox(p,ox,oy);notes.push('stack')}
+      up.push(bb);pieces.push({...g,ox,oy});
+    }
+    const dn=[];
+    for(const m of cl.below){
+      const g=pick(m),p=prep(g.c,g.i);let ox=right-FM.ghr,oy=0,bb=bbox(p,ox,oy);
+      const over=inX(pts,bb);
+      if(over.length){const by=Math.max(...over.map(q=>q[1]));if(bb.y0<by+GAP){oy+=by+GAP-bb.y0;bb=bbox(p,ox,oy);notes.push(by>.06?'dropTail':'dropBase')}}
+      for(const o of dn)if(bb.x0<o.x1+GAP&&bb.x1>o.x0-GAP&&bb.y0<o.y1+GAP){oy+=o.y1+GAP-bb.y0;bb=bbox(p,ox,oy)}
+      dn.push(bb);pieces.push({...g,ox,oy});
+    }
+    if(cl.am){const a=pick(AA),ap=prep(AA,a.i),ax=w+SB-ap.minX;pieces.push({...a,ox:ax,oy:0});w=ax+ap.maxX+SB}
+    return {pieces,w,notes};
+  }
+
+  function typeset(text,id,maxW,segmenter){
+    const R=mulberry(hash(id)),last={};
+    const pick=c=>{
+      const vs=variants(c);let i;
+      if(vs.length===1)i=vs[0];else{const o=vs.filter(v=>v!==last[c]);i=o[Math.floor(R()*o.length)]}
+      last[c]=i;
+      return {c,i,jit:{r:(R()-.5)*.055,s:1+(R()-.5)*.06,dy:(R()-.5)*.022,p1:R()*6.283,p2:R()*6.283}};
+    };
+    const cls=clusterize(text);
+    let breaks=null;
+    if(segmenter){breaks=new Set();for(const s of segmenter.segment(text))breaks.add(s.index)}
+    const items=[],used=new Map(),missing=new Set(),pickLog=[];let handN=0,fontN=0;
+    for(const cl of cls){
+      if(cl.nl||cl.sp){items.push(cl);continue}
+      if(isHand(cl)){
+        const r=handCluster(cl,pick);handN++;
+        for(const p of r.pieces){if(!used.has(p.c))used.set(p.c,new Set());used.get(p.c).add(p.i);pickLog.push([p.c,p.i])}
+        items.push({...cl,hand:r,w:r.w,brk:!breaks||breaks.has(cl.at)});
+      }else{
+        fontN++;for(const g of glyphsOf(cl))if(g&&!has(g))missing.add(g);
+        if(cl.base===null)for(const g of glyphsOf(cl).slice(1))if(!has(g))missing.add(g);
+        items.push({...cl,font:cl.src,w:measureFontEm(cl.src)+SB,brk:!breaks||breaks.has(cl.at)});
+      }
+    }
+    // words = runs of clusters between break points
+    const lines=[[]];let x=0;
+    const words=[];let wd=null;
+    for(const it of items){
+      if(it.nl||it.sp){words.push(it);wd=null;continue}
+      if(!wd||it.brk){wd={word:[],w:0};words.push(wd)}
+      wd.word.push(it);wd.w+=it.w;
+    }
+    const nl=()=>{lines.push([]);x=0};
+    for(const w of words){
+      if(w.nl){nl();continue}
+      if(w.sp){if(x>0)x+=SPACE;continue}
+      if(x>0&&x+w.w>maxW)nl();
+      for(const it of w.word){if(x>0&&x+it.w>maxW)nl();lines[lines.length-1].push({it,x});x+=it.w}
+    }
+    return {lines,used,missing,pickLog,handN,fontN};
+  }
+
+  // ---- link encoding: varints, coordinates in 1/160 em, deltas, zigzag
+  const zz=n=>n>=0?n*2:-n*2-1, unzz=n=>n&1?-(n+1)/2:n/2;
+  const vput=(a,n)=>{while(n>127){a.push(n&127|128);n=Math.floor(n/128)}a.push(n)};
+  function encode(list,extra){
+    const a=[1];vput(a,list.length);
+    for(const [c,vs] of list){
+      vput(a,c.codePointAt(0));vput(a,vs.length);
+      for(const i of vs){const s=store.g[c][i].s;vput(a,s.length);
+        for(const st of s){vput(a,st.length/2);let px=0,py=0;
+          for(let j=0;j<st.length;j+=2){const qx=Math.round(st[j]*Q),qy=Math.round(st[j+1]*Q);vput(a,zz(qx-px));vput(a,zz(qy-py));px=qx;py=qy}}}
+    }
+    if(extra)for(const b of extra)a.push(b);
+    return Uint8Array.from(a);
+  }
+  function decode(u){
+    let o=0;const rd=()=>{let n=0,m=1,b;do{b=u[o++];n+=(b&127)*m;m*=128}while(b&128);return n};
+    if(u[o++]!==1)throw new Error('version');
+    const out={};const ng=rd();
+    for(let g=0;g<ng;g++){const c=String.fromCodePoint(rd()),nv=rd();out[c]=[];
+      for(let v=0;v<nv;v++){const ns=rd(),s=[];
+        for(let k=0;k<ns;k++){const np=rd(),st=[];let px=0,py=0;for(let j=0;j<np;j++){px+=unzz(rd());py+=unzz(rd());st.push(px/Q,py/Q)}s.push(st)}
+        out[c].push({s})}}
+    return out;
+  }
+  return {variants,has,dirty,prep,clusterize,typeset,encode,decode,glyphsOf,isHand};
+}
+/*END CORE*/
+
+const $=s=>document.querySelector(s);
+const KEY='drift.hand.v1',TKEY='drift.hand.text',IKEY='drift.hand.id';
+let store={v:1,g:{}};
+try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.g)store=j}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const FM={fs:.7,ghr:.6};
+const mctx=document.createElement('canvas').getContext('2d');
+const measureFontEm=s=>{mctx.font=(100*FM.fs)+'px '+FONT;return mctx.measureText(s).width/100};
+const core=makeCore(store,FM,measureFontEm);
+const seg=(()=>{try{return new Intl.Segmenter('th',{granularity:'word'})}catch(e){return null}})();
+
+function measureFont(){
+  mctx.font='100px '+FONT;const m=mctx.measureText('ก');
+  const asc=m.actualBoundingBoxAscent||52;FM.fs=50/asc;
+  FM.ghr=GH_X+(m.actualBoundingBoxRight||55)/100*FM.fs;
+}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const dark=()=>css('color-scheme')==='dark';
+const label=c=>c===NIK?'ำ':isMark(c)?'\u25CC'+c:c;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+// ---------- drawing ----------
+function strokePath(ctx,pts){
+  const n=pts.length;
+  if(n===1){ctx.beginPath();ctx.arc(pts[0][0],pts[0][1],ctx.lineWidth*.55,0,7);ctx.fill();return}
+  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let k=1;k<n-1;k++){const mx=(pts[k][0]+pts[k+1][0])/2,my=(pts[k][1]+pts[k+1][1])/2;ctx.quadraticCurveTo(pts[k][0],pts[k][1],mx,my)}
+  ctx.lineTo(pts[n-1][0],pts[n-1][1]);ctx.stroke();
+}
+const NOJ={r:0,s:1,dy:0,p1:0,p2:0,still:1};
+// graphite: the colour broken up by paper tooth, so a stroke reads as pencil, not ink
+const graphite={};
+function pencilOf(ctx,col){
+  let c=graphite[col];
+  if(!c){c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=mulberry(hash(col));g.fillStyle=col;
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){g.globalAlpha=.5+r()*.5*(r()<.85?1:.3);g.fillRect(x,y,1,1)}graphite[col]=c}
+  return ctx.createPattern(c,'repeat');
+}
+// a pencil rule: a long line that wanders a little, darker where the pencil pressed
+function pencilLine(ctx,x0,x1,y,col,alpha,seed,dash){
+  const r=mulberry(seed);ctx.save();ctx.strokeStyle=col;ctx.lineCap='round';
+  let x=x0;const yo=(r()-.5)*1.2;
+  while(x<x1){const len=dash?dash[0]:(x1-x0);const e=Math.min(x1,x+len);ctx.globalAlpha=alpha*(.7+r()*.5);ctx.lineWidth=.8+r()*.4;
+    ctx.beginPath();ctx.moveTo(x,y+yo+(r()-.5)*.8);const m=(x+e)/2;ctx.quadraticCurveTo(m,y+yo+(r()-.5)*1.6,e,y+yo+(r()-.5)*.8);ctx.stroke();x=e+(dash?dash[1]:0)}
+  ctx.restore();
+}
+// p: prepped glyph (raw coords). X,Y: pixel position of em origin. S: px per em.
+function drawGlyph(ctx,p,X,Y,S,jit,col,weight){
+  const cx=(p.minX+p.maxX)/2,cy=-.25,cr=Math.cos(jit.r)*jit.s,sr=Math.sin(jit.r)*jit.s,wa=jit.still?0:.006;
+  const T=(x,y,k)=>{const dx=x-cx+Math.sin(k*.9+jit.p1)*wa,dy=y-cy+Math.cos(k*1.1+jit.p2)*wa;return[X+(cx+dx*cr-dy*sr)*S,Y+(cy+dx*sr+dy*cr+jit.dy)*S]};
+  const lw=Math.max(1.3,S*(weight||.044));
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const paths=p.s.map(st=>{const a=[];for(let j=0;j<st.length;j+=2)a.push(T(st[j],st[j+1],j/2));return a});
+  ctx.strokeStyle=ctx.fillStyle=pencilOf(ctx,col);ctx.globalAlpha=.9;ctx.lineWidth=lw;paths.forEach(a=>strokePath(ctx,a));ctx.strokeStyle=ctx.fillStyle=col;
+  ctx.globalAlpha=.28;ctx.lineWidth=lw*.45;ctx.save();ctx.translate(.5,.35);paths.forEach(a=>strokePath(ctx,a));ctx.restore();
+  ctx.globalAlpha=1;
+}
+function drawGhost(ctx,c,X,Y,S,alpha,trace){
+  ctx.save();ctx.fillStyle=css('--soft');ctx.font=(FM.fs*S)+'px '+FONT;ctx.textBaseline='alphabetic';
+  if(isMark(c)){ctx.globalAlpha=alpha;ctx.fillText(c===NIK?'กา':'ก',X+GH_X*S,Y)}
+  else if(trace){ctx.globalAlpha=alpha*.7;const w=ctx.measureText(c).width/S;ctx.fillText(c,X+(.5-w/2)*S,Y)}
+  ctx.restore();
+}
+// whole cell: guides + ghost + strokes, fitted into a canvas
+function drawCell(cv,c,vi,opt){
+  const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const S=Math.min(W/(CELL.x1-CELL.x0),H/(CELL.y1-CELL.y0));
+  const X=(W-(CELL.x1-CELL.x0)*S)/2-CELL.x0*S,Y=(H-(CELL.y1-CELL.y0)*S)/2-CELL.y0*S;
+  const ink=css('--pencil');
+  if(opt.guides){
+    const soft=css('--soft');
+    pencilLine(ctx,10,W-10,Y,ink,.3,11);
+    pencilLine(ctx,10,W-10,Y+TOP*S,soft,.32,12,[7,6]);
+    pencilLine(ctx,10,W-10,Y-.74*S,soft,.22,13,[2,7]);
+    pencilLine(ctx,10,W-10,Y+.28*S,soft,.22,14,[2,7]);
+  }
+  drawGhost(ctx,c,X,Y,S,opt.ghostA,opt.trace);
+  const v=store.g[c]&&store.g[c][vi];
+  if(v&&v.s.length)drawGlyph(ctx,core.prep(c,vi),X,Y,S,NOJ,v.t?css('--soft'):ink,opt.weight);
+  return {S,X,Y,ctx};
+}
+
+// ---------- write view ----------
+let group=0;
+function renderGroups(){
+  $('#groups').innerHTML=GROUPS.map((g,i)=>`<button data-g="${i}" aria-pressed="${i===group}">${g.name}</button>`).join('');
+}
+function tileInfo(c){const vs=core.variants(c),t=vs.length&&vs.every(i=>store.g[c][i].t);return{n:vs.length,t}}
+function renderGrid(){
+  const g=GROUPS[group];
+  $('#grid').innerHTML=g.chars.map((c,i)=>{const f=tileInfo(c);return `<button class="tile${f.t?' test':f.n?' done':''}" style="--r:${((hash(c)%9)-4)*.18}deg" data-i="${i}" aria-label="${esc(label(c))} เขียนแล้ว ${f.n} แบบ"><canvas></canvas><b>${esc(label(c))}</b><i>${f.n?(f.t?'ทดสอบ':f.n+' แบบ'):''}</i></button>`}).join('');
+  [...$('#grid').children].forEach((b,i)=>{const c=g.chars[i],vs=core.variants(c);drawCell(b.querySelector('canvas'),c,vs.length?vs[0]:-1,{ghostA:.16,weight:.06})});
+  const done=ALL.filter(c=>core.variants(c).some(i=>!store.g[c][i].t)).length,test=ALL.filter(c=>tileInfo(c).t).length;
+  $('#progress').textContent=`เขียนเองแล้ว ${done} จาก ${ALL.length} ตัว`+(test?` · ตัวทดสอบ ${test}`:'');
+}
+$('#groups').onclick=e=>{const b=e.target.closest('button');if(!b)return;group=+b.dataset.g;renderGroups();renderGrid()};
+$('#grid').onclick=e=>{const b=e.target.closest('.tile');if(b)openSheet(GROUPS[group].chars,+b.dataset.i)};
+
+// ---------- drawing sheet ----------
+let sList=[],sIdx=0,slot=0,ghostOn=true,live=null,cellG=null;
+const HINT={above:'เขียนสระเหนือ ก จาง ๆ ตรงตำแหน่งจริง',tone:'เขียนวรรณยุกต์เหนือ ก จาง ๆ ระดับที่ไม่มีสระบน ถ้ามีสระบน ระบบจะยกขึ้นให้',below:'เขียนสระใต้ ก จาง ๆ ตรงตำแหน่งจริง',am:'เขียนเฉพาะวงกลมของ ำ เหนือ ก จาง ๆ ส่วน า ใช้ตัว า ที่คุณเขียนไว้'};
+const cur=()=>sList[sIdx];
+function openSheet(list,i){sList=list;sIdx=i;slot=pickSlot();$('#sheet').classList.add('open');document.body.style.overflow='hidden';showSheet()}
+function closeSheet(){$('#sheet').classList.remove('open');document.body.style.overflow='';renderGrid();if(!$('#vLetter').hidden)renderLetter()}
+function showSheet(){
+  const c=cur();$('#sChar').textContent=label(c);$('#sPos').textContent=`${sIdx+1} / ${sList.length}`;
+  $('#sHint').textContent=c===NIK?HINT.am:isMark(c)?HINT[kindOf(c)]:(TH_CONS.includes(c)?'ตัวพยัญชนะสูงเท่าเส้นประ ฐานอยู่บนเส้นทึบ':'ฐานอยู่บนเส้นทึบ');
+  $('#slots').innerHTML=[0,1,2].map(i=>`<button aria-pressed="${i===slot}" data-s="${i}"><canvas></canvas><span>แบบ ${i+1}</span></button>`).join('');
+  [...$('#slots').children].forEach((b,i)=>drawCell(b.querySelector('canvas'),c,i,{ghostA:.12,weight:.07}));
+  $('#sPrev').disabled=sIdx===0;$('#sNext').disabled=sIdx===sList.length-1;
+  drawPad();
+}
+function drawPad(){
+  const cv=$('#pad'),c=cur();cellG=drawCell(cv,c,slot,{guides:1,ghostA:ghostOn?.17:(isMark(c)?.17:0),trace:ghostOn,weight:.05});
+  if(live&&cellG){const{ctx,X,Y,S}=cellG;const a=[];for(let j=0;j<live.length;j+=2)a.push([X+live[j]*S,Y+live[j+1]*S]);ctx.strokeStyle=ctx.fillStyle=css('--pencil');ctx.globalAlpha=.86;ctx.lineWidth=Math.max(1.3,S*.05);ctx.lineCap=ctx.lineJoin='round';strokePath(ctx,a);ctx.globalAlpha=1}
+}
+function slotData(create){const c=cur();if(!store.g[c])store.g[c]=[];let v=store.g[c][slot];
+  if(create&&(!v||v.t)){v={s:[]};store.g[c][slot]=v}return v}
+function rdp(a,eps){ // a: [x,y,...]
+  const n=a.length/2;if(n<3)return a;const keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const st=[[0,n-1]];
+  while(st.length){const[i,j]=st.pop();let md=0,mi=-1;const ax=a[2*i],ay=a[2*i+1],bx=a[2*j],by=a[2*j+1],L=Math.hypot(bx-ax,by-ay)||1e-9;
+    for(let k=i+1;k<j;k++){const d=Math.abs((bx-ax)*(ay-a[2*k+1])-(ax-a[2*k])*(by-ay))/L;if(d>md){md=d;mi=k}}
+    if(md>eps){keep[mi]=1;st.push([i,mi],[mi,j])}}
+  const o=[];for(let k=0;k<n;k++)if(keep[k])o.push(a[2*k],a[2*k+1]);return o;
+}
+const r3=x=>Math.round(x*1000)/1000;
+let pid=null;
+const toEm=e=>{const r=$('#pad').getBoundingClientRect();return[r3((e.clientX-r.left-cellG.X)/cellG.S),r3((e.clientY-r.top-cellG.Y)/cellG.S)]};
+$('#pad').addEventListener('pointerdown',e=>{
+  // A second finger means a gesture, not writing: drop the stroke in progress instead of keeping it.
+  if(pid!==null&&e.pointerId!==pid){try{$('#pad').releasePointerCapture(pid)}catch(_){}pid=null;live=null;drawPad();e.preventDefault();return}
+  if(pid!==null||!cellG)return;pid=e.pointerId;$('#pad').setPointerCapture(pid);live=toEm(e);drawPad();e.preventDefault()});
+$('#pad').addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of (evs.length?evs:[e]))live.push(...toEm(ev));drawPad()});
+const endStroke=e=>{if(e.pointerId!==pid)return;pid=null;const v=slotData(true),c=cur();
+  let s=rdp(live,.0045);if(s.length>2&&Math.hypot(s[s.length-2]-s[0],s[s.length-1]-s[1])<.012&&s.length<=6)s=[s[0],s[1]];
+  v.s.push(s);live=null;core.dirty(c);save();showSheet()};
+$('#pad').addEventListener('pointerup',endStroke);$('#pad').addEventListener('pointercancel',endStroke);
+$('#slots').onclick=e=>{const b=e.target.closest('button');if(!b)return;slot=+b.dataset.s;showSheet()};
+$('#sUndo').onclick=()=>{const v=store.g[cur()]&&store.g[cur()][slot];if(v&&v.s.length&&!v.t){v.s.pop();core.dirty(cur());save();showSheet()}};
+$('#sClear').onclick=()=>{const c=cur();if(store.g[c]&&store.g[c][slot]){store.g[c][slot]=null;core.dirty(c);save();showSheet()}};
+$('#sPrev').onclick=()=>{if(sIdx>0){sIdx--;slot=pickSlot();showSheet()}};
+$('#sNext').onclick=()=>{if(sIdx<sList.length-1){sIdx++;slot=pickSlot();showSheet()}};
+const pickSlot=()=>{const a=store.g[cur()]||[];for(let i=0;i<3;i++){const v=a[i];if(!v||!v.s.length||v.t)return i}return 0};
+$('#sClose').onclick=closeSheet;
+$('#sGhost').onclick=()=>{ghostOn=!ghostOn;$('#sGhost').setAttribute('aria-pressed',ghostOn);drawPad()};
+addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('open'))return;if(e.key==='Escape')closeSheet();if(e.key==='ArrowRight')$('#sNext').click();if(e.key==='ArrowLeft')$('#sPrev').click();if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();$('#sUndo').click()}});
+
+// ---------- test glyphs from the device font ----------
+function zhangSuen(m,W,H){
+  let on=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(m[y*W+x])on.push(y*W+x);
+  const del=[],p=new Uint8Array(8);let ch=true;
+  while(ch){ch=false;
+    for(let pass=0;pass<2;pass++){del.length=0;
+      for(const i of on){if(!m[i])continue;
+        p[0]=m[i-W];p[1]=m[i-W+1];p[2]=m[i+1];p[3]=m[i+W+1];p[4]=m[i+W];p[5]=m[i+W-1];p[6]=m[i-1];p[7]=m[i-W-1];
+        const B=p[0]+p[1]+p[2]+p[3]+p[4]+p[5]+p[6]+p[7];if(B<2||B>6)continue;
+        let A=0;for(let k=0;k<8;k++)if(!p[k]&&p[(k+1)&7])A++;if(A!==1)continue;
+        if(pass===0?(p[0]&&p[2]&&p[4]||p[2]&&p[4]&&p[6]):(p[0]&&p[2]&&p[6]||p[0]&&p[4]&&p[6]))continue;
+        del.push(i)}
+      if(del.length){ch=true;for(const i of del)m[i]=0}}
+    on=on.filter(i=>m[i])}
+  return m;
+}
+function traceSk(m,W,H){
+  const vis=new Uint8Array(W*H),N=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],out=[];
+  const nb=(i,f)=>{const x=i%W,y=(i/W)|0,r=[];for(const[dx,dy]of N){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<W&&yy<H){const j=yy*W+xx;if(m[j]&&f(j))r.push(j)}}return r};
+  for(;;){
+    let start=-1;
+    for(let i=0;i<W*H;i++)if(m[i]&&!vis[i]&&nb(i,j=>!vis[j]).length<=1){start=i;break}
+    if(start<0)for(let i=0;i<W*H;i++)if(m[i]&&!vis[i]){start=i;break}
+    if(start<0)break;
+    const path=[start];vis[start]=1;let cur=start,dx=0,dy=0;
+    for(;;){const c=nb(cur,j=>!vis[j]);if(!c.length)break;
+      let best=c[0],bs=-9;for(const j of c){const ex=j%W-cur%W,ey=((j/W)|0)-((cur/W)|0);const s=(ex*dx+ey*dy)/Math.hypot(ex,ey)+(ex&&ey?0:.3);if(s>bs){bs=s;best=j}}
+      dx=best%W-cur%W;dy=((best/W)|0)-((cur/W)|0);for(const j of c)if(j!==best&&Math.abs(j%W-best%W)<=1&&Math.abs(((j/W)|0)-((best/W)|0))<=1)vis[j]=1;
+      vis[best]=1;path.push(best);cur=best}
+    path.iso=path.length<3&&path.every(i=>nb(i,()=>1).every(j=>path.includes(j)));
+    out.push(path);
+  }
+  return out;
+}
+async function fillTest(){
+  const R=120,W=Math.round((CELL.x1-CELL.x0)*R),H=Math.round((CELL.y1-CELL.y0)*R),ox=-CELL.x0*R,oy=-CELL.y0*R;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.font=(FM.fs*R)+'px '+FONT;cx.textBaseline='alphabetic';
+  const mask=(s,x)=>{cx.clearRect(0,0,W,H);cx.fillStyle='#000';cx.fillText(s,x,oy);const d=cx.getImageData(0,0,W,H).data,m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=d[i*4+3]>110?1:0;return m};
+  const dil=(m,r)=>{const o=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(m[y*W+x])for(let yy=Math.max(0,y-r);yy<=Math.min(H-1,y+r);yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(W-1,x+r);xx++)o[yy*W+xx]=1;return o};
+  const todo=ALL.filter(c=>!core.variants(c).length);let n=0;
+  for(const c of todo){
+    let m;
+    if(isMark(c)){const base=c===NIK?'กา':'ก',full=c===NIK?'กำ':'ก'+c,a=mask(full,ox+GH_X*R),b=dil(mask(base,ox+GH_X*R),2);m=a.map((v,i)=>v&&!b[i]?1:0)}
+    else{cx.font=(FM.fs*R)+'px '+FONT;const w=cx.measureText(c).width;m=mask(c,ox+.5*R-w/2)}
+    zhangSuen(m,W,H);
+    const strokes=traceSk(m,W,H).filter(p=>p.length>=3||p.iso).map(p=>{
+      if(p.length<3)return[r3((p[0]%W-ox)/R),r3((((p[0]/W)|0)-oy)/R)];
+      const pts=p.map(i=>[(i%W-ox)/R,(((i/W)|0)-oy)/R]);const sm=[];
+      for(let k=0;k<pts.length;k++){const a=pts[Math.max(0,k-1)],b=pts[k],d=pts[Math.min(pts.length-1,k+1)];sm.push(r3((a[0]+2*b[0]+d[0])/4),r3((a[1]+2*b[1]+d[1])/4))}
+      return rdp(sm,.006).map(r3)});
+    if(strokes.length){
+      const slant=strokes.map(st=>st.map((v,j)=>j%2?r3(v*.985):r3(v-(st[j+1]+.25)*.07)));
+      store.g[c]=[{s:strokes,t:1},{s:slant,t:1}];core.dirty(c)}
+    if(++n%8===0){$('#fillTest').textContent=`กำลังเติม ${n}/${todo.length}`;await new Promise(r=>setTimeout(r,0))}
+  }
+  save();$('#fillTest').textContent='เติมตัวทดสอบจากฟอนต์';
+}
+$('#fillTest').onclick=async()=>{$('#fillTest').disabled=true;await fillTest();$('#fillTest').disabled=false;renderGrid();renderLetter()};
+$('#clearTest').onclick=()=>{for(const c of Object.keys(store.g)){store.g[c]=(store.g[c]||[]).map(v=>v&&v.t?null:v);core.dirty(c)}save();renderGrid();renderLetter()};
+let armed=0;
+$('#clearAll').onclick=()=>{if(!armed){armed=1;$('#clearAll').textContent='กดอีกครั้งเพื่อลบทั้งหมด';setTimeout(()=>{armed=0;$('#clearAll').textContent='ลบลายมือทั้งหมด'},3000);return}
+  armed=0;$('#clearAll').textContent='ลบลายมือทั้งหมด';for(const c of Object.keys(store.g))core.dirty(c);store.g={};save();renderGrid();renderLetter()};
+
+// ---------- letter view ----------
+const SAMPLES=[
+  ['จดหมายไทย','ถึงเธอ\nวันนี้ลมพัดมาจากทางเหนือ ฟ้าเปิด น้ำค้างยังเกาะใบไม้อยู่เลย ผมฝากจดหมายฉบับนี้ไปกับสายลม หวังว่าจะไปถึงก่อนฝนตกนะ'],
+  ['English','Dear friend,\nThe wind came from the north today. I am sending this letter with it, hoping it lands before the rain.'],
+  ['สระซ้อน','กี่ น้ำ ปั้น ฟ้า ปี่ ฝั่ง ฟื้น ป่ี ทำไม่ เก๋า ปู่ ญุ่น ฐู ฎุ ฏู ฤๅษี ศิลป์ จั๊ก ก๋ ปั๋ม'],
+  ['ปนกัน','ลมวันนี้ 12 km/h จากทิศเหนือ (wind from the north) ส่งถึงวันอังคารนะ!']
+];
+const KEEP_TEXT=(()=>{try{return localStorage.getItem(TKEY)}catch(e){return null}})();
+$('#text').value=KEEP_TEXT??SAMPLES[0][1];
+$('#samples').innerHTML=SAMPLES.map((s,i)=>`<button data-s="${i}">${s[0]}</button>`).join('');
+$('#samples').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#text').value=SAMPLES[+b.dataset.s][1];onText()};
+const newId=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<4;i++)s+=A[Math.floor(Math.random()*A.length)];return s};
+let letterId=(()=>{try{return localStorage.getItem(IKEY)}catch(e){return null}})()||newId();
+$('#lid').textContent=letterId;
+$('#newId').onclick=()=>{letterId=newId();$('#lid').textContent=letterId;try{localStorage.setItem(IKEY,letterId)}catch(e){}renderLetter()};
+let tt=0;const onText=()=>{try{localStorage.setItem(TKEY,$('#text').value)}catch(e){}clearTimeout(tt);tt=setTimeout(renderLetter,120)};
+$('#text').addEventListener('input',onText);
+
+let grain=null;
+function grainPat(ctx){if(grain)return grain;const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');const r=mulberry(7);
+  for(let i=0;i<900;i++){g.fillStyle=`rgba(${r()<.5?'0,0,0':'255,255,255'},${.03+r()*.04})`;g.fillRect(r()*96,r()*96,1,1)}return grain=ctx.createPattern(c,'repeat')}
+let lastLayout=null;
+function renderLetter(){
+  const cv=$('#paper'),W=cv.clientWidth||$('#paperWrap').clientWidth;if(!W)return;
+  const S=Math.max(24,Math.min(36,W/12.5)),M=.7,maxW=W/S-2*M;
+  const L=core.typeset($('#text').value,letterId,maxW,seg);lastLayout=L;
+  const H=Math.ceil((1.35+Math.max(1,L.lines.length)*LH+.2)*S),dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.style.height=H+'px';cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle=css('--paper');ctx.fillRect(0,0,W,H);ctx.fillStyle=grainPat(ctx);ctx.fillRect(0,0,W,H);
+  const ink=css('--pencil'),muted=css('--soft');
+  const vg=ctx.createRadialGradient(W*.5,H*.45,Math.min(W,H)*.3,W*.5,H*.5,Math.hypot(W,H)*.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,dark()?'rgba(0,0,0,.22)':'rgba(120,100,60,.10)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  const wg=ctx.createRadialGradient(W*.92,0,0,W*.92,0,W*.7);wg.addColorStop(0,dark()?'rgba(198,161,102,.07)':'rgba(232,196,128,.16)');wg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=wg;ctx.fillRect(0,0,W,H);
+  for(let i=0;i<Math.max(1,L.lines.length);i++)pencilLine(ctx,M*S*.45,W-M*S*.45,Math.round((1.35+i*LH)*S)+.5,muted,.2,100+i);
+  ctx.save();ctx.fillStyle=muted;ctx.globalAlpha=.75;ctx.font='11px Georgia,serif';ctx.textAlign='right';ctx.fillText('drift · '+letterId.split('').join(' '),W-M*S*.45,Math.max(14,S*.42));ctx.restore();
+  L.lines.forEach((ln,li)=>{const by=(1.35+li*LH)*S;
+    for(const{it,x}of ln){const X=(M+x)*S;
+      if(it.hand)for(const p of it.hand.pieces)drawGlyph(ctx,core.prep(p.c,p.i),X+p.ox*S,by+p.oy*S,S,p.jit,ink);
+      else{ctx.fillStyle=muted;ctx.globalAlpha=.8;ctx.font=(FM.fs*S)+'px '+FONT;ctx.fillText(it.font,X+SB*.5*S,by);ctx.globalAlpha=1}}});
+  const miss=[...L.missing];
+  $('#missingNote').textContent=!L.handN&&!L.fontN?'':miss.length?`ตัวสีจางยังเป็นฟอนต์ เพราะยังไม่ได้เขียน ${miss.length} ตัวนี้ แตะเพื่อเขียน`:'ทุกตัวในจดหมายนี้เป็นลายมือแล้ว';
+  $('#missing').innerHTML=miss.map((c,i)=>`<button data-k="${i}">${esc(label(c))}</button>`).join('');lastMiss=miss;
+  renderSize(L);
+}
+let lastMiss=[];
+$('#missing').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=lastMiss[+b.dataset.k],g=GROUPS.findIndex(g=>g.chars.includes(c));if(g<0)return;openSheet(GROUPS[g].chars,GROUPS[g].chars.indexOf(c))};
+
+// ---------- size in the link ----------
+async function deflate(u){try{const s=new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(s).arrayBuffer())}catch(e){return null}}
+const b64len=n=>Math.ceil(n*4/3);
+let sizeSeq=0;
+async function renderSize(L){
+  const my=++sizeSeq;
+  const text=$('#text').value,textB=new TextEncoder().encode(text).length;
+  const usedChars=[...L.used.keys()];
+  const allUsed=usedChars.map(c=>[c,core.variants(c)]);
+  const onlyPicked=usedChars.map(c=>[c,[...L.used.get(c)].sort((a,b)=>a-b)]);
+  // which of the sent versions each placed glyph used, 2 bits each, only where a character sends more than one
+  const bits=[];for(const[c,i]of L.pickLog){const vs=[...L.used.get(c)].sort((a,b)=>a-b);if(vs.length>1)bits.push(vs.indexOf(i))}
+  const pickBytes=new Uint8Array(Math.ceil(bits.length/4));bits.forEach((b,k)=>pickBytes[k>>2]|=b<<((k&3)*2));
+  const everything=ALL.filter(c=>core.has(c)).map(c=>[c,core.variants(c)]);
+  const e1=core.encode(allUsed),e2=core.encode(onlyPicked,pickBytes),e3=core.encode(everything);
+  const [d1,d2,d3]=await Promise.all([deflate(e1),deflate(e2),deflate(e3)]);
+  if(my!==sizeSeq)return;
+  let ok=true;try{const back=core.decode(e1);for(const[c,vs]of allUsed)vs.forEach((i,k)=>{const a=store.g[c][i].s,b=back[c][k].s;if(a.length!==b.length||a.some((st,j)=>st.length!==b[j].length||st.some((v,q)=>Math.abs(v-b[j][q])>.5/Q+1e-9)))ok=false})}catch(e){ok=false}
+  const rows=[
+    {k:'text',t:'ข้อความอย่างเดียว',n:b64len(textB),sub:`${textB.toLocaleString()} ไบต์ก่อนแปลงเป็นลิงก์`},
+    {t:'ลายมือ ส่งเฉพาะแบบที่ใช้จริง',n:b64len((d2||e2).length),sub:`${e2.length.toLocaleString()} ไบต์ดิบ${d2?` · บีบอัดเหลือ ${d2.length.toLocaleString()}`:''}`},
+    {t:'ลายมือ ส่งทุกแบบของตัวที่ใช้',n:b64len((d1||e1).length),sub:`${e1.length.toLocaleString()} ไบต์ดิบ${d1?` · บีบอัดเหลือ ${d1.length.toLocaleString()}`:''}`},
+    {t:`ลายมือทั้งชุดที่เขียนไว้ (${everything.length} ตัว)`,n:b64len((d3||e3).length),sub:'ไว้เทียบ ไม่ต้องส่งทั้งชุด'}
+  ];
+  const mx=Math.max(...rows.map(r=>r.n),1);
+  $('#bars').innerHTML=rows.map(r=>`<div class="bar ${r.k||''}"><div class="lab"><span>${r.t}</span><span>${r.n.toLocaleString()} ตัวอักษร</span></div><div class="track"><div class="fill" style="width:${(r.n/mx*100).toFixed(1)}%"></div></div><small>${r.sub}</small></div>`).join('');
+  $('#sizeHead').textContent=usedChars.length?`ลายมือเพิ่มความยาวลิงก์ราว ${rows[1].n.toLocaleString()} ตัวอักษร`:'ยังไม่มีลายมือในจดหมายนี้';
+  $('#sizeNote').textContent=`ใช้ลายมือ ${usedChars.length} ตัว ในจดหมาย ${L.handN+L.fontN} ตำแหน่ง${L.fontN?` (เป็นฟอนต์ ${L.fontN})`:''} · ${ok?'ถอดข้อมูลกลับแล้วได้เส้นตรงกับที่เขียน':'ถอดข้อมูลกลับไม่ตรง'}${d1?'':' · เครื่องนี้บีบอัดไม่ได้ ตัวเลขเป็นแบบไม่บีบอัด'}`;
+}
+
+// ---------- tabs, theme, sizing ----------
+function tab(w){const L=w==='letter';$('#vWrite').hidden=L;$('#vLetter').hidden=!L;$('#tWrite').setAttribute('aria-pressed',!L);$('#tLetter').setAttribute('aria-pressed',L);if(L)renderLetter();else renderGrid()}
+$('#tWrite').onclick=()=>tab('write');$('#tLetter').onclick=()=>tab('letter');
+const redrawAll=()=>{if($('#sheet').classList.contains('open'))showSheet();if($('#vLetter').hidden)renderGrid();else renderLetter()};
+new ResizeObserver(()=>{if(!$('#vLetter').hidden)renderLetter()}).observe($('#paperWrap'));
+const padObs=new ResizeObserver(()=>{if($('#sheet').classList.contains('open'))drawPad()});padObs.observe($('#pad'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawAll);
+new MutationObserver(redrawAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+const THK='drift.hand.theme';
+try{const t=localStorage.getItem(THK);if(t)document.documentElement.dataset.theme=t}catch(e){}
+$('#bTheme').onclick=()=>{const t=dark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem(THK,t)}catch(e){}};
+window.__hw={store,core,FM,fillTest,renderLetter,get layout(){return lastLayout}};
+const boot=()=>{measureFont();renderGroups();renderGrid()};
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(boot,boot);
+}
+</script>
+</body>
+</html>

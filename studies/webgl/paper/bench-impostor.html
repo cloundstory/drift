@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>bench: cached cloud vs live</title>
+<style>body{margin:0;background:#e9e6df;color:#333;font:12px/1.4 ui-monospace,monospace}h3{margin:10px 8px 4px;font-size:12px}
+.row{display:flex;gap:6px;padding:0 8px;flex-wrap:wrap}.row figure{margin:0}.row canvas{display:block;image-rendering:pixelated;border:1px solid #bbb}figcaption{font-size:11px}</style>
+<div id="out"></div>
+<script>
+/* Before/after for the cloud cache experiment (clouds-cache.html): one cloud drawn live by the shader in index.html,
+   next to the same cloud drawn once into a texture and then placed on screen.
+   "same size" = picture made at this size, placed at a fractional pixel offset (the usual case between redraws).
+   "stretched 12%" = picture made 12% smaller and stretched up (the worst case before the cache redraws it). */
+const out=document.getElementById('out');
+const DPR=Math.min(2,devicePixelRatio||1);
+async function run(){
+  const h=await (await fetch('index.html',{cache:'no-store'})).text(),m=h.match(/const CLD=prog\(`([\s\S]*?)`,\s*`([\s\S]*?)`\);/);
+  const VS=m[1],FS=m[2],FSB=`#version 300 es
+precision highp float;in vec2 vU;in float vR,vS,vA,vSh;flat in vec4 vT;uniform sampler2D uTex;out vec4 o;
+void main(){vec2 t=vU/vec2(vT.y*1.18+.2,vT.z*1.3+.2)*.5+.5;o=texture(uTex,vec2(t.x,1.-t.y))*vA;}`;
+  const CW=180,CH=150,cv=document.createElement('canvas');cv.width=Math.round(CW*DPR);cv.height=Math.round(CH*DPR);
+  const gl=cv.getContext('webgl2',{premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:false});
+  const comp=(vs,fs)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh);}gl.linkProgram(p);return p;};
+  const PL=comp(VS,FS),PB=comp(VS,FSB);
+  const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const vao=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(vao);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);[[1,3,0],[2,4,12],[3,4,28]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,44,o);gl.vertexAttribDivisor(l,1);});
+  const setU=(p,res)=>{gl.useProgram(p);const L=n=>gl.getUniformLocation(p,n),f1=(n,v)=>gl.uniform1f(L(n),v),f2=(n,a,c)=>gl.uniform2f(L(n),a,c),f3=(n,v)=>gl.uniform3fv(L(n),v);
+    f2('uRes',res[0],res[1]);f1('uScr',1);f2('uLetPx',-9999,-9999);f1('uLetD',1e9);f1('uDpr',DPR);f1('uDark',0);f1('uBase',1);
+    f3('uInk',[.33,.35,.41]);f3('uFill',[.978,.972,.95]);f3('uFillDk',[.7,.715,.75]);f2('uLD',-.4,.9);f1('uGold',.4);f1('uBackL',.1);f3('uGoldC',[1,.8,.5]);
+    f3('uSunT',[1.04,.98,.9]);f3('uShT',[.8,.85,.98]);f1('uTK',.45);f3('uInkSh',[.33,.32,.5]);f3('uUnder',[1,.8,.7]);f1('uUnderK',.3);f1('uFlS',0);f3('uFlC',[.93,.91,1]);
+    gl.uniform1i(L('uTex'),0);};
+  const inst=a=>{gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,1);};
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const bg=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.78,.82,.88,1);gl.clear(gl.COLOR_BUFFER_BIT);};
+  const tex=gl.createTexture(),fb=gl.createFramebuffer();
+  /* cloud: [type, ax, ay, gv, seed, shade], placed at a fractional position */
+  const CLOUDS={cumulus:[0,1.4,.8,0,12.7,.35],flat:[1,2.2,.5,0,3.3,.3],tower:[4,1,1.3,1,33.9,.5],anvil:[4,1.1,1.2,2,21.1,.6]};
+  const pick=(t,ax,ay)=>Math.min(CW/(2*(ax*1.18+.2)),CH/(2*(ay*1.3+.2)))*.92;
+  const snap=()=>{const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(cv,0,0);c.style.width=(CW*2)+'px';c.style.height=(CH*2)+'px';return c;};
+  const res={};
+  for(const [name,[ty,ax,ay,gv,seed,shade]] of Object.entries(CLOUDS)){
+    const rp=pick(ty,ax,ay),x=CW/2+.37,y=CH/2+.61,row=document.createElement('div');row.className='row';
+    const hd=document.createElement('h3');hd.textContent=name+' (2x zoom)';out.append(hd,row);
+    const fig=(label,c)=>{const f=document.createElement('figure');const cap=document.createElement('figcaption');cap.textContent=label;f.append(c,cap);row.append(f);};
+    bg();setU(PL,[CW,CH]);inst([x,y,0,rp,seed,1,shade,ty,ax,ay,gv]);const live=snap(),L=new Uint8Array(cv.width*cv.height*4);gl.readPixels(0,0,cv.width,cv.height,gl.RGBA,gl.UNSIGNED_BYTE,L);fig('live (now)',live);
+    for(const [lab,k] of [['cached · same size',1],['cached · stretched 12%',1/1.12]]){
+      const r0=rp*k,bw=2*(ax*1.18+.2)*r0,bh=2*(ay*1.3+.2)*r0,tw=Math.ceil(bw*DPR),th=Math.ceil(bh*DPR);
+      gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      gl.viewport(0,0,tw,th);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);setU(PL,[bw,bh]);inst([bw/2,bh/2,0,r0,seed,1,shade,ty,ax,ay,gv]);
+      bg();setU(PB,[CW,CH]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);inst([x,y,0,rp,seed,1,shade,ty,ax,ay,gv]);
+      const C=new Uint8Array(L.length);gl.readPixels(0,0,cv.width,cv.height,gl.RGBA,gl.UNSIGNED_BYTE,C);let s=0,big=0;for(let i=0;i<L.length;i+=4){let d=0;for(let j=0;j<3;j++)d=Math.max(d,Math.abs(L[i+j]-C[i+j]));s+=d;if(d>16)big++;}
+      const st={meanMax:+(s/(L.length/4)).toFixed(2),pctOver16:+(100*big/(L.length/4)).toFixed(2)};res[name+':'+lab]=st;fig(lab+` · >16: ${st.pctOver16}%`,snap());}
+  }
+  window.__res=res;const d=document.createElement('div');d.id='done';d.textContent='done · dpr '+DPR;out.append(d);}
+run().catch(e=>{out.textContent='ERR '+e.message;});
+</script>

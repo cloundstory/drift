@@ -2,11 +2,12 @@
 // Compare the real refactored pipeline to its pre-refactor drawing reference.
 // Synthetic records/Canvas only; never opens storage or requests a frame.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8');
+const {region,html}=require('./audit_phase0.cjs');
 const current=html.slice(html.indexOf('function globeFramePosition('),html.indexOf('/* ---------- ท้องฟ้าในหน้าพยากรณ์ ---------- */'));
 const before=fs.readFileSync('tools/fixtures/render-globe-before.js','utf8');
 const nowFor=html.slice(html.indexOf('function nowFor('),html.indexOf('function previewOn('));
-const motion=html.slice(html.indexOf('function globePaperMotion('),html.indexOf('function meshPoints('));
+const fogWait=html.slice(html.indexOf('function fogWait('),html.indexOf('function holdWord('));
+const motion=region('GLOBE_PAPER_MOTION');
 const records=Array.from({length:7},(_,i)=>({id:'letter-'+i,s:1000,f:{la:13+i,lo:100+i},t:{la:35+i,lo:139+i},
   lg:[[1,0,12,180,0,0,20]],fixture:{arrived:i===5,gone:i===6,prog:.2+i*.04,legIdx:0,parked:i<2,sev:i===0?3:1}}));
 function run(source,{letters=records,selected='letter-0',preview=null,reduced=false,zoom=1,z=.6,advance=0}={}){
@@ -27,7 +28,7 @@ function run(source,{letters=records,selected='letter-0',preview=null,reduced=fa
     // Body motion is tested separately; route anchors/size/opacity/layers match.
     wcx:()=>0,seedOf:()=>123,drawFlutter:(...a)=>{papers.push({x:a[1],y:a[2],motion:a[9]});emit('paper',a.slice(0,9));}};
   for(const name of ['paintSky','stars','grain','dust','syncDecks','rain','snow','splash','bolt','globeShade'])ctx[name]=(...a)=>emit(name,a);
-  const context=vm.createContext(ctx);vm.runInContext(nowFor+motion+source+'\nrenderGlobe(.016);',context);
+  ctx.GL_VIEW=false;const context=vm.createContext(ctx);vm.runInContext(nowFor+fogWait+motion+source+'\nrenderGlobe(.016);',context);
   const hits=JSON.parse(JSON.stringify(ctx.HITS));
   for(const paper of papers){
     if(!paper.motion)continue;

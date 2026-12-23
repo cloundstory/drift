@@ -149,4 +149,3 @@ function renderGlobe(dt=1/60){
     G.dot(sctx,q,1,selected===L.id);
   });
 }
-

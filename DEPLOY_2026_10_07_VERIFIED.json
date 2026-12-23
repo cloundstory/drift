@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-07T08:46:35.296Z",
+  "commit": "3ef85c1b18adff393b3925593c3475735f779f27",
+  "url": "https://cloundstory.github.io/drift/",
+  "passed": true,
+  "checks": [
+    {
+      "file": "index.html",
+      "sha256": "e73d6a057a0bff18a317405b86157869f096aee5bb0c09e73fef1fe3e96f8803",
+      "matchesCommit": true
+    },
+    {
+      "file": "sw.js",
+      "sha256": "c6dcc2d48f5a017aee17deef523cc4981494eb9eb4614f6de9c0ad707b4c519c",
+      "matchesCommit": true
+    },
+    {
+      "file": "tools/release-choreography.js",
+      "sha256": "dfb8844c6eacf9673d2e574ec55e6443408c7391915b5bb40eb6780b3243030d",
+      "matchesCommit": true
+    }
+  ]
+}

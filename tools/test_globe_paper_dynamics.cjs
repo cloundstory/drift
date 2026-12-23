@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8'),source=html.slice(html.indexOf('function globePaperMotion('),html.indexOf('function meshPoints('));
+const {region}=require('./audit_phase0.cjs'),source=region('GLOBE_PAPER_MOTION');
 const ctx=vm.createContext({clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),CUR_STORMS:null,
   wfOf:()=>null,seedOf:()=>451});vm.runInContext(source,ctx);
 const plain=v=>JSON.parse(JSON.stringify(v));
@@ -38,7 +38,7 @@ const reduced=ctx.stepGlobePaper(moving,wind,12,phase,true);assert.equal(reduced
 const resume=ctx.stepGlobePaper(reduced.state,wind,13,phase,false);assert.equal(resume.motion.x,0);assert.equal(resume.motion.y,0);
 // Long runtime, wind changes and camera poses remain finite and bounded.
 let state,maxOffset=0,maxStep=0,maxBank=0,minCellArea=Infinity;
-const meshSource=html.slice(html.indexOf('function meshPoints('),html.indexOf('const mix='));vm.runInContext(meshSource,ctx);
+const meshSource=region('GLOBE_PAPER_MESH');vm.runInContext(meshSource,ctx);
 for(let i=0;i<=7200;i++){
   const t=i/60,angle=t*.08,w={e:Math.sin(angle)*90,n:Math.cos(angle)*90,gust:140};
   const previous=state?{x:state.x,y:state.y}:null,result=ctx.stepGlobePaper(state,w,t,phase,false);state=result.state;

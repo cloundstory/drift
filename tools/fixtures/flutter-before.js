@@ -75,4 +75,3 @@ function drawFlutter(ctx,cx,cy,W,H,t,wind,age,traces){
   }
   ctx.restore();
 }
-

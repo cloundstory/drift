@@ -34,6 +34,11 @@ jobs:
       - name: ตรวจไฟล์และช่วงพยากรณ์ก่อนเผยแพร่
         run: python tools/validate_wind.py
 
+      # เมฆทั้งโลกจาก NOAA GFS (ไม่ใช้โควตา Open-Meteo) · พังได้โดยไม่ลากลมไปด้วย แอปใช้แผ่นเดิมต่อได้ถึง 24 ชม.
+      - name: ดึงเมฆทั้งโลก
+        continue-on-error: true
+        run: python tools/fetch_clouds.py
+
       - name: commit ถ้าข้อมูลเปลี่ยน
         run: |
           git config user.name  "drift wind bot"

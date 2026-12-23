@@ -1,5 +1,12 @@
 # Drift · cinematic motion and tactile paper study
 
+8 October update: departure B is deployed at `3ef85c1`. Paper B and arrival B
+are now integrated into the local native app and are awaiting a second deployment.
+Arrival A keeps the earlier native functions in `tools/arrival-reference.js`;
+B/C and the app share `tools/arrival-choreography.js`. See
+`PRODUCTION_CINEMATIC_ARRIVAL.md` for current validation and remaining device QA.
+The study-only status below describes the earlier 7 October work.
+
 7 October 2026. Isolated study requested before production visual changes. User
 prioritizes paper fibers, edges and tangible lighting; keep the approved pencil
 world and the quiet warm-paper identity. No production renderer changes in this

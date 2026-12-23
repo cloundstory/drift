@@ -7,7 +7,7 @@ const results=[];
 function test(name,run){run();results.push(name);}
 function setup(draw=()=>{}){
   let hidden=false,next=0;const queue=new Map(),observed=[];
-  const context=vm.createContext({deps:{request:cb=>{queue.set(++next,cb);return next;},cancel:id=>queue.delete(id),hidden:()=>hidden,
+  const context=vm.createContext({GL_VIEW:false,deps:{request:cb=>{queue.set(++next,cb);return next;},cancel:id=>queue.delete(id),hidden:()=>hidden,
     draw:(now,dt)=>{observed.push({now,dt});draw(now,dt);}}});
   vm.runInContext(between('function createRenderRuntime(', '/* ---------- ชุดสภาพอากาศ')+'\nvar runtime=createRenderRuntime(deps);',context);
   return {runtime:context.runtime,queue,observed,hide(v){hidden=v;},tick(stamp){assert.equal(queue.size,1);const [id,cb]=queue.entries().next().value;queue.delete(id);cb(stamp);}};
@@ -39,7 +39,7 @@ test('stop from within a frame prevents a new callback',()=>{
   let s;s=setup(()=>s.runtime.stop());s.runtime.start();s.tick(0);assert.equal(s.queue.size,0);
 });
 test('scene dispatch draws one owner and no duplicate globe under a hero',()=>{
-  const calls=[];const ctx=vm.createContext({T:0,REDUCED:false,PREVIEW:null,sheetOpen:null,dPHASE:'off',aPHASE:'off',xPHASE:'off',
+  const calls=[];const ctx=vm.createContext({GL_VIEW:false,T:0,REDUCED:false,PREVIEW:null,sheetOpen:null,dPHASE:'off',aPHASE:'off',xPHASE:'off',
     renderGlobe:()=>calls.push('globe'),renderSky:()=>calls.push('sky'),writeLoop:()=>calls.push('write'),candleStep:()=>calls.push('candle'),
     dTick:()=>{calls.push('release');ctx.renderGlobe();},aTick:()=>calls.push('arrival'),xTick:()=>calls.push('lost')});
   vm.runInContext(between('function frame(now,dt){','const RENDER='),ctx);
@@ -52,7 +52,7 @@ test('scene dispatch draws one owner and no duplicate globe under a hero',()=>{
 });
 test('camera inertia and smoothing have matching rates at 30/60/120 Hz',()=>{
   function camera(hz,target=false){
-    const context=vm.createContext({REDUCED:false,CFG:{},clamp:(v,a,b)=>Math.min(b,Math.max(a,v))});
+    const context=vm.createContext({GL_VIEW:false,REDUCED:false,CFG:{},clamp:(v,a,b)=>Math.min(b,Math.max(a,v))});
     vm.runInContext('var camera={zoom:1,zTarget:2,R0:200,R:200,rotY:0,rotX:0,vY:'+(target?'0':'.01')+',vX:0,drag:false,target:'+(target?'{y:1,x:.5}':'null')+','
       +between('  step(dt=1/60){','  /* ---------- แสง')+'};',context);
     for(let i=0;i<hz;i++)vm.runInContext(`camera.step(${1/hz})`,context);
@@ -64,7 +64,7 @@ test('camera inertia and smoothing have matching rates at 30/60/120 Hz',()=>{
   }
 });
 test('paper motion uses elapsed delta and stays still while writing or reduced',()=>{
-  const box={style:{}};const ctx=vm.createContext({$:()=>box,WIND_HERE:20,penDown:false,REDUCED:false,wTick:0,clamp:(v,a,b)=>Math.min(b,Math.max(a,v))});
+  const box={style:{}};const ctx=vm.createContext({GL_VIEW:false,$:()=>box,WIND_HERE:20,penDown:false,REDUCED:false,wTick:0,clamp:(v,a,b)=>Math.min(b,Math.max(a,v))});
   vm.runInContext(fn('breatheWrite'),ctx);
   for(let i=0;i<30;i++)vm.runInContext('breatheWrite(1/30)',ctx);assert(Math.abs(ctx.wTick-1)<1e-8);
   ctx.penDown=true;vm.runInContext('breatheWrite(.05)',ctx);assert.equal(box.style.transform,'none');assert(Math.abs(ctx.wTick-1)<1e-8);
@@ -72,7 +72,7 @@ test('paper motion uses elapsed delta and stays still while writing or reduced',
 });
 test('candle follows known wind at the same rate and stays neutral for reduced/unknown wind',()=>{
   function candle(hz){
-    let light;const ctx=vm.createContext({DARK_MODE:true,schemeNow:1,sheetOpen:'compose',REDUCED:false,WIND_HERE:20,cndTick:0,
+    let light;const ctx=vm.createContext({GL_VIEW:false,DARK_MODE:true,schemeNow:1,sheetOpen:'compose',REDUCED:false,WIND_HERE:20,cndTick:0,
       clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),candleSet:(...values)=>{light=values;}});
     vm.runInContext(fn('candleStep'),ctx);
     for(let i=0;i<hz;i++)vm.runInContext(`candleStep(${1/hz})`,ctx);
@@ -87,7 +87,7 @@ test('candle follows known wind at the same rate and stays neutral for reduced/u
 
 test('keyboard release hold integrates elapsed time and clears when input is released',()=>{
   function hold(hz){
-    const ctx=vm.createContext({REDUCED:true,innerHeight:1000,dHold:true,dDrag:true,dPHASE:'wait',dSPD:12,dY:0,dProg:0,dRAF:null,dT:0,
+    const ctx=vm.createContext({GL_VIEW:false,REDUCED:true,innerHeight:1000,dHold:true,dDrag:true,dPHASE:'wait',dSPD:12,dY:0,dProg:0,dRAF:null,dT:0,
       G:{drag:true,vX:2,vY:2},PTR:new Map([[1,{}]]),RENDER:{now:()=>0},dFeel:()=>({assist:.5,need:1000}),dLaunch(){throw Error('too early');},paintHeroStill(){}});
     vm.runInContext(fn('dTick')+fn('releaseHeldInput'),ctx);
     for(let i=0;i<hz;i++)vm.runInContext(`dTick(${1/hz})`,ctx);
@@ -100,10 +100,10 @@ test('keyboard release hold integrates elapsed time and clears when input is rel
 
 test('reduced arrival requires pickup; reduced release and loss complete once without 3D drawing',()=>{
   let time=0,picks=0,releases=0,losses=0;const word={textContent:''};
-  const ctx=vm.createContext({REDUCED:true,RENDER:{now:()=>time},dHold:false,dPHASE:'fly',dRAF:null,dT:0,dFlyStart:0,
-    aPHASE:'fall',aRAF:null,aT0:0,xPHASE:'tumble',xRAF:null,xT0:0,$:()=>word,
+  const ctx=vm.createContext({GL_VIEW:false,REDUCED:true,RENDER:{now:()=>time},dHold:false,dPHASE:'fly',dRAF:null,dT:0,dFlyStart:0,
+    aPHASE:'fall',aRAF:null,aT0:0,xPHASE:'tumble',xRAF:null,xT0:0,$:s=>s==='#driftWord'?word:{},stage:{style:{}},
     dLET:null,renderGlobe(){},paintHeroStill(){},dCloseDrift:()=>{ctx.dPHASE='off';releases++;},aFinish:()=>{ctx.aPHASE='off';picks++;},xFinish:()=>{ctx.xPHASE='off';losses++;}});
-  vm.runInContext(fn('settleReleaseWorld')+fn('dTick')+fn('aTick')+fn('xTick'),ctx);
+  vm.runInContext(fn('settleReleaseWorld')+fn('dTick')+fn('readyArrival')+fn('aTick')+fn('xTick'),ctx);
   vm.runInContext('aTick(.016)',ctx);assert.equal(ctx.aPHASE,'wait');assert.equal(picks,0);assert.equal(word.textContent,'แตะเพื่อหยิบขึ้นมา');
   time=300;vm.runInContext('aTick(.016);dTick(.016);xTick(.016)',ctx);assert.equal(picks,0);assert.equal(releases,1);assert.equal(losses,1);
   ctx.aPHASE='pick';ctx.aT0=time;time+=200;vm.runInContext('aTick(.016);aTick(.016);dTick(.016);xTick(.016)',ctx);
@@ -111,7 +111,7 @@ test('reduced arrival requires pickup; reduced release and loss complete once wi
 });
 test('hero replacement cancels previous callback and held input',()=>{
   const style={opacity:'0'},classes={remove(){}};let previews=0;
-  const ctx=vm.createContext({dPHASE:'wait',aPHASE:'off',xPHASE:'off',dRAF:null,aRAF:null,xRAF:null,
+  const ctx=vm.createContext({GL_VIEW:false,dPHASE:'wait',aPHASE:'off',xPHASE:'off',dRAF:null,aRAF:null,xRAF:null,
     releaseSession:null,
     dDone(){throw Error('stale callback');},aDone:null,xDone:null,dHold:true,dDrag:true,
     $:()=>({classList:classes}),document:{body:{classList:classes},documentElement:{style:{removeProperty(){}}}},stage:{style},previewOff:()=>previews++});

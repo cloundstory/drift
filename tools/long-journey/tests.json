@@ -1,0 +1,234 @@
+{
+  "passed": true,
+  "checks": [
+    "one saved weather capture, no provider calls in viewer",
+    "24 departures reach Tokyo with complete weather coverage",
+    "departure time changes duration by more than four hours",
+    "past-only trail ends at actual drift position",
+    "wind geographic paths stable through zoom and resize",
+    "bounded wind and scale-aware rain",
+    "Thailand lab and production source hashes unchanged"
+  ],
+  "cacheBytes": 52522,
+  "decodedBytes": 69984,
+  "directKm": 4599.036570230901,
+  "wind": {
+    "anchored": true,
+    "seeds": 949,
+    "reads": 147034,
+    "lines": 64,
+    "rejected": 871,
+    "endReasons": {
+      "data": 27,
+      "calm": 63,
+      "viewport": 31,
+      "loop": 7,
+      "limit": 0
+    },
+    "medianPixels": 319.9999999999984,
+    "maxPixels": 1523.9999999999977,
+    "points": 7133
+  },
+  "rain": {
+    "sampled": 180,
+    "wet": 56,
+    "maxRain": 2.2200520482056407,
+    "stepKm": 384,
+    "hatches": 404,
+    "rainTracks": 3
+  },
+  "results": [
+    {
+      "hour": 0,
+      "time": "2026-10-09T00:00",
+      "hours": 17.60603707127201,
+      "previewSeconds": 105.63622242763205,
+      "points": 161,
+      "length": 4672.551920664488
+    },
+    {
+      "hour": 1,
+      "time": "2026-10-09T03:00",
+      "hours": 18.655002909254666,
+      "previewSeconds": 111.930017455528,
+      "points": 170,
+      "length": 4720.925813184942
+    },
+    {
+      "hour": 2,
+      "time": "2026-10-09T06:00",
+      "hours": 19.20221995254696,
+      "previewSeconds": 115.21331971528176,
+      "points": 175,
+      "length": 4820.282239420294
+    },
+    {
+      "hour": 3,
+      "time": "2026-10-09T09:00",
+      "hours": 17.313626434538126,
+      "previewSeconds": 103.88175860722876,
+      "points": 158,
+      "length": 4730.714459402059
+    },
+    {
+      "hour": 4,
+      "time": "2026-10-09T12:00",
+      "hours": 15.9574760781239,
+      "previewSeconds": 95.7448564687434,
+      "points": 146,
+      "length": 4702.275694780435
+    },
+    {
+      "hour": 5,
+      "time": "2026-10-09T15:00",
+      "hours": 15.63199205516359,
+      "previewSeconds": 93.79195233098153,
+      "points": 143,
+      "length": 4722.734586076032
+    },
+    {
+      "hour": 6,
+      "time": "2026-10-09T18:00",
+      "hours": 15.081953796967698,
+      "previewSeconds": 90.49172278180619,
+      "points": 138,
+      "length": 4808.819134134613
+    },
+    {
+      "hour": 7,
+      "time": "2026-10-09T21:00",
+      "hours": 14.96394426275593,
+      "previewSeconds": 89.78366557653558,
+      "points": 137,
+      "length": 4855.045337933577
+    },
+    {
+      "hour": 8,
+      "time": "2026-10-10T00:00",
+      "hours": 15.004966473442385,
+      "previewSeconds": 90.02979884065432,
+      "points": 137,
+      "length": 4828.408951792673
+    },
+    {
+      "hour": 9,
+      "time": "2026-10-10T03:00",
+      "hours": 15.881771797080006,
+      "previewSeconds": 95.29063078248004,
+      "points": 145,
+      "length": 4817.260534992707
+    },
+    {
+      "hour": 10,
+      "time": "2026-10-10T06:00",
+      "hours": 16.302289790417365,
+      "previewSeconds": 97.81373874250419,
+      "points": 149,
+      "length": 4828.548822389961
+    },
+    {
+      "hour": 11,
+      "time": "2026-10-10T09:00",
+      "hours": 16.431455621740994,
+      "previewSeconds": 98.58873373044597,
+      "points": 150,
+      "length": 4910.882668547764
+    },
+    {
+      "hour": 12,
+      "time": "2026-10-10T12:00",
+      "hours": 15.09467652510743,
+      "previewSeconds": 90.56805915064457,
+      "points": 138,
+      "length": 4792.542753618956
+    },
+    {
+      "hour": 13,
+      "time": "2026-10-10T15:00",
+      "hours": 13.77193945541075,
+      "previewSeconds": 82.6316367324645,
+      "points": 126,
+      "length": 4764.96630865604
+    },
+    {
+      "hour": 14,
+      "time": "2026-10-10T18:00",
+      "hours": 13.651707567576727,
+      "previewSeconds": 81.91024540546036,
+      "points": 125,
+      "length": 4772.690511610815
+    },
+    {
+      "hour": 15,
+      "time": "2026-10-10T21:00",
+      "hours": 14.801846960588982,
+      "previewSeconds": 88.81108176353389,
+      "points": 135,
+      "length": 4835.826399324269
+    },
+    {
+      "hour": 16,
+      "time": "2026-10-11T00:00",
+      "hours": 16.133163382287563,
+      "previewSeconds": 96.79898029372538,
+      "points": 147,
+      "length": 4852.534238237089
+    },
+    {
+      "hour": 17,
+      "time": "2026-10-11T03:00",
+      "hours": 15.475347286128038,
+      "previewSeconds": 92.85208371676822,
+      "points": 141,
+      "length": 4871.024166682194
+    },
+    {
+      "hour": 18,
+      "time": "2026-10-11T06:00",
+      "hours": 14.811061742890319,
+      "previewSeconds": 88.86637045734192,
+      "points": 135,
+      "length": 4806.527659854078
+    },
+    {
+      "hour": 19,
+      "time": "2026-10-11T09:00",
+      "hours": 15.1860648168783,
+      "previewSeconds": 91.1163889012698,
+      "points": 139,
+      "length": 4825.459479731904
+    },
+    {
+      "hour": 20,
+      "time": "2026-10-11T12:00",
+      "hours": 14.93126824076219,
+      "previewSeconds": 89.58760944457313,
+      "points": 136,
+      "length": 4842.095300955228
+    },
+    {
+      "hour": 21,
+      "time": "2026-10-11T15:00",
+      "hours": 14.002736122893802,
+      "previewSeconds": 84.01641673736282,
+      "points": 128,
+      "length": 4835.499289697016
+    },
+    {
+      "hour": 22,
+      "time": "2026-10-11T18:00",
+      "hours": 13.82593679265832,
+      "previewSeconds": 82.95562075594992,
+      "points": 126,
+      "length": 4818.947631648871
+    },
+    {
+      "hour": 23,
+      "time": "2026-10-11T21:00",
+      "hours": 14.010967576372355,
+      "previewSeconds": 84.06580545823414,
+      "points": 128,
+      "length": 4806.805201219524
+    }
+  ]
+}
