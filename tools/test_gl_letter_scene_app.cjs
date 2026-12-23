@@ -6,11 +6,11 @@ const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0&&j
 const fn=n=>{const a=html.indexOf('function '+n+'(');assert(a>=0,n);return html.slice(a,html.indexOf('\n}',a)+2);};
 function app({gl=true,ok=true,reduced=false}={}){
   let now=1000,lost=0,suns=[],closed=0,done=0,log=[],created=0;const nodes=new Map(),css={};
-  const node=()=>{const cl=new Set();return {style:{},hidden:false,disabled:true,textContent:'',cl,classList:{add:(...n)=>n.forEach(x=>cl.add(x)),remove:(...n)=>n.forEach(x=>cl.delete(x)),toggle:(n,on)=>on?cl.add(n):cl.delete(n)},setAttribute(){},before(n){nodes.set('#'+n.id,n);},after(n){nodes.set('#'+n.id,n);},focus(){}};};
+  const node=()=>{const cl=new Set();return {style:{},hidden:false,disabled:true,textContent:'',cl,classList:{add:(...n)=>n.forEach(x=>cl.add(x)),remove:(...n)=>n.forEach(x=>cl.delete(x)),toggle:(n,on)=>on?cl.add(n):cl.delete(n)},setAttribute(){},remove(){this.gone=true;},before(n){nodes.set('#'+n.id,n);},after(n){nodes.set('#'+n.id,n);},focus(){}};};
   const $=k=>{if(!nodes.has(k))nodes.set(k,node());return nodes.get(k);};
   const R={ok,lost:false,shots:[],mode:'ok',papers:0,setPaper(){R.papers++;},draw(f){if(R.mode==='throw')throw Error('gpu');if(R.mode==='lost')return false;R.shots.push(f);return true;},bounds:()=>({x0:100,y0:300,x1:290,y1:480}),dispose(){R.gone=true;}};
   const L={id:'a',lg:[[5,2,20,90,0,6,3,25,95]],f:{la:13,lo:100},t:{la:18,lo:99}};
-  const c=vm.createContext({Math,console:{warn(){}},Map,isFinite,GL_VIEW:gl,DriftGLScene:{...S,create(){created++;return R;}},DriftChaseModel:Model,$,stage:node(),document:{createElement:node,body:node(),documentElement:{style:{setProperty:(k,v)=>css[k]=v,removeProperty:k=>delete css[k]}}},
+  const c=vm.createContext({Math,console:{warn(){}},Map,Date:{now:()=>now},DriftGLGlobe:{reviver:require('./gl-globe.js').reviver},isFinite,GL_VIEW:gl,DriftGLScene:{...S,create(){created++;return R;}},DriftChaseModel:Model,$,stage:node(),document:{createElement:node,body:node(),documentElement:{style:{setProperty:(k,v)=>css[k]=v,removeProperty:k=>delete css[k]}}},
     innerWidth:390,innerHeight:844,devicePixelRatio:3,REDUCED:reduced,schemeNow:false,T:0,PREVIEW:null,sheetOpen:null,VIEW_CHASE:false,RAD:Math.PI/180,WIND_FULL:45,RENDER:{now:()=>now},
     dPHASE:'off',aPHASE:'off',xPHASE:'off',dT:0,dProg:0,dY:0,dHold:false,dDrag:false,dFlyStart:0,dSPD:20,dDIR:90,dLET:L,dTEX:{},dTEX_BACK:{},aT0:0,aStart:now,aLET:L,aSPD:20,aBaseZoom:12,aFrame:null,aRAF:null,dRAF:null,xT0:0,xLET:L,xRAF:null,xDone:()=>lost++,sunAt:ms=>{suns.push(ms);return {x:1,y:0,z:0};},dDone:()=>closed++,aDone:()=>done++,releaseSession:null,chaseSafe(){},
     G:{R0:100,R:300,zoom:3,zTarget:3,fitZoom:()=>10},fitKm:()=>500,posAt:()=>({lat:13,lng:100}),llOf:p=>({lat:p.la,lng:p.lo}),sunVec:()=>({x:1,y:0,z:0}),
@@ -57,6 +57,10 @@ for(const how of ['finish','leave']){const a=app();a.c.aPHASE='globe';a.c.aStart
   assert.equal(a.run('SCENE.on'),false);assert.equal(a.c.G.zoom,12);assert.equal(a.c.G.zTarget,12);assert.equal(a.c.G.R,1200);}
 // while the globe covers everything the scene is not drawn, but a lost context is still noticed
 {const a=app();a.c.aPHASE='globe';a.c.aStart=a.now;for(let i=0;i<10;i++)a.step();assert.equal(a.R.shots.length,1);a.R.lost=true;assert.deepEqual(a.step(),['old arrival']);}
+// a context lost in an act: the old scene plays that act to its end; the next act is WebGL again, on a new canvas, with its paper set. One lost between acts costs no act at all
+{const a=app();a.c.dPHASE='wait';a.step();const cv=a.$('#scenecv'),skip=a.$('#sceneSkip');a.R.lost=true;a.R.mode='lost';a.step();a.R.lost=false;a.R.mode='ok';for(let i=0;i<5;i++)assert.deepEqual(a.step(1000),['old release'],'no change of picture in mid-act');
+  a.c.dTEX={};assert(!a.step().includes('old release'));assert.equal(a.created,2);assert.equal(a.R.papers,2);assert(cv.gone);assert.equal(a.$('#sceneSkip'),skip,'one skip button');
+  a.R.lost=true;a.c.dTEX={};a.R.setPaper=()=>{a.R.papers++;a.R.lost=false;};a.step();assert.equal(a.created,3);assert(a.run('SCENE.on'));}
 // a letter without legs or coordinates still plays
 {const a=app();a.c.aLET={id:'x',t:{}};a.c.aPHASE='globe';a.c.aStart=a.now;a.step();assert(Number.isFinite(a.R.shots[0].el)&&Number.isFinite(a.R.shots[0].dir));}
 // lost: the sky, hour and gust of the leg that took it, however late it is opened; no button; the globe is handed back; ends once

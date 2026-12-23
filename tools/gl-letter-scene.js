@@ -164,9 +164,9 @@ void main(){vec2 e2=min(vT,1.-vT);
   const tex=(src,unit)=>{const t=gl.createTexture();texs.push(t);gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);return t;};
   const drop=t=>{if(t){gl.deleteTexture(t);texs.splice(texs.indexOf(t),1);}};
-  let front=null,back=null,cldT=null,cldKey='',cldN=0,cloth=null,seed=null,box=null,off=false,lefN=[0,0];
-  const R={ok:true,lost:false,setPaper,draw,bounds:()=>box,leaves:()=>lefN,dispose};
-  const onLost=e=>{if(e&&e.preventDefault)e.preventDefault();R.lost=true;};cv.addEventListener('webglcontextlost',onLost);
+  let front=null,back=null,cldT=null,cldKey='',cldN=0,cloth=null,seed=null,box=null,off=false,gone=false,lefN=[0,0];
+  const R={ok:true,get lost(){return gone||gl.isContextLost()===true;},setPaper,draw,bounds:()=>box,leaves:()=>lefN,dispose};
+  const onLost=e=>{if(e&&e.preventDefault)e.preventDefault();gone=true;};cv.addEventListener('webglcontextlost',onLost);
 
   function setPaper(a,b){drop(front);drop(back);front=tex(a,0);back=tex(b||a,1);}
   /* the letter view's heaps, drawn once per light and weather into one picture and stood along the horizon */
@@ -181,7 +181,7 @@ void main(){vec2 e2=min(vT,1.-vT);
     const A=[...pt(-X,-Y),u0,v1],B=[...pt(X,-Y),u1,v1],C=[...pt(-X,Y),u0,v0],D=[...pt(X,Y),u1,v0];v.push([sz,[...A,...B,...C,...B,...D,...C]]);}
    v.sort((a,b)=>b[0]-a[0]);const d=new Float32Array(v.flatMap(q=>q[1]));gl.bindBuffer(gl.ARRAY_BUFFER,cldB);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);cldN=d.length/6;drop(cldT);cldT=tex(at,2);at.width=at.height=0;}
   function draw(f){
-   if(off||R.lost||gl.isContextLost()||!front||!f||!f.shot)return false;
+   if(off||R.lost||!front||!f||!f.shot)return false;
    const W=Math.max(1,fin(f.W,390)),H=Math.max(1,fin(f.H,844)),dpr=clamp(fin(f.dpr,2),1,2),bw=Math.round(W*dpr),bh=Math.round(H*dpr),dark=!!f.dark,el=fin(f.el,40),wx=clamp(fin(f.wx,0)),t=fin(f.t,0),w=clamp(fin(f.w,.3)),S=f.shot,p=S.paper,F=H*FK,sd=f.seed==null?'drift':String(f.seed);
    if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}
    if(seed!==sd){seed=sd;cloth=Cloth.createCloth(seedOf(sd));}

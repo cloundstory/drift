@@ -19,7 +19,7 @@ function app({search='',webgl2=true,throwOnCreate=false,extra=[]}={}){
   const nodes=new Map(),log=[],frames=[];const cls=new Set(),sun={v:{x:0,y:0,z:0}};let created=0,disposed=0,refresh=0,NOW=0,elements=0;
   function el(tag){const h={};return {tag,id:'',hidden:false,textContent:'',innerHTML:'',className:'',attrs:{},handlers:h,
     setAttribute(k,v){this.attrs[k]=v;},addEventListener(t,f){h[t]=f;},setPointerCapture(){},
-    after(n){nodes.set('#'+n.id,n);},querySelector(){const m=/<i>(.*?)<\/i>/.exec(this.innerHTML);return m?{textContent:m[1]}:null;}};}
+    after(n){nodes.set('#'+n.id,n);},remove(){this.gone=true;},querySelector(){const m=/<i>(.*?)<\/i>/.exec(this.innerHTML);return m?{textContent:m[1]}:null;}};}
   const stage=el('canvas');stage.id='stage';nodes.set('#stage',stage);
   const status=el('button');status.id='status';nodes.set('#status',status);let reads=0,top=570;
   const play=el('div');play.id='play';play.hidden=true;nodes.set('#play',play);
@@ -32,7 +32,7 @@ function app({search='',webgl2=true,throwOnCreate=false,extra=[]}={}){
     document:{createElement:t=>{elements++;return el(t);},documentElement:{classList:{add:n=>cls.add(n),toggle:(n,on)=>{on?cls.add(n):cls.delete(n);}}}},
     G:{CX:195,CY:388,R:2000,rotX:.2,rotY:1.7},sunVec:()=>sun.v,
     $:s=>nodes.get(s)||null,stage,
-    DriftGLGlobe:{wantsGL:require('./gl-globe.js').wantsGL},
+    DriftGLGlobe:{wantsGL:require('./gl-globe.js').wantsGL,reviver:require('./gl-globe.js').reviver},
     DriftChaseModel:Model,DriftSkyTrials:require('./sky-trials.js'),sunAt:()=>({x:0,y:0,z:1}),
     DriftGLChase:{create(cv){created++;assert.equal(cv,nodes.get('#chasecv'),'renders into #chasecv');if(throwOnCreate)throw new Error('no gl');return webgl2?R:{ok:false,dispose(){}};}},
     store:{letters:()=>letters.map(L=>({...L}))},
@@ -196,6 +196,15 @@ const A=app({search:'?gl=1'});
 {
   const a=app({search:'?gl=1'});a.c.selected='a1';a.at(1);a.step();assert.equal(a.btn().hidden,false);
   a.R.lost=true;a.step();assert.equal(a.btn().hidden,true);assert.equal(a.disposed,1);
+}
+
+// 8a. A lost context comes back by itself: after a rest, on a new canvas that still turns and zooms. A drawing fault does not.
+{
+  const a=app({search:'?gl=1'});a.c.selected='a1';a.at(1);a.step();a.btn().onclick();a.step();const old=a.cv();
+  a.R.lost=true;a.step();a.step();assert.equal(a.btn().hidden,true);assert.equal(a.created,1);a.R.lost=false;
+  a.at(1+2/3600);a.step();assert.equal(a.btn().hidden,false,'the button is back');assert.equal(a.created,2);assert.notEqual(a.cv(),old);assert(old.gone,'the dead canvas leaves the page');
+  a.btn().onclick();assert.deepEqual(a.step(),['chase']);const H=a.cv().handlers;H.pointerdown({pointerId:1,clientX:100,clientY:100});H.pointermove({pointerId:1,clientX:50,clientY:100});a.step();assert(Math.abs(a.frames.at(-1).yaw-.3)<1e-9);
+  const b=app({search:'?gl=1'});b.c.selected='a1';b.at(1);b.step();b.btn().onclick();b.R.throws=true;b.step();b.at(1.1);b.step();assert.equal(b.created,1);assert.equal(b.btn().hidden,true);
 }
 
 // 8b. safeBottom = top of #status, read once and again only when size, text or visibility changes (a layout read is dear).

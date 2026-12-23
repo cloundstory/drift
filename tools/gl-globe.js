@@ -21,11 +21,16 @@
  // Pencil pressure, as DriftStudyLines.createPainter computes it.
  function pencilWeight(v){ return v.pencilWeight!=null ? v.pencilWeight : .98+.15*Math.sin(v.x*18+v.y*13+v.z*7)+.06*Math.sin(v.z*31-v.y*19+v.x*11); }
  function widthStep(w){ return w<.90 ? .76 : w<1.07 ? .95 : 1.13; }
+ // A lost context (the phone took the GPU back) is rebuilt: after a rest, three times in a row at most; a quiet minute starts the count over.
+ function reviver(){let n=0,at=-1e9,due=false;return {
+  lost(now){ if(now-at>60000) n=0; at=now; due=++n<=3; },
+  take(now,rest=1000){ if(!due||now-at<rest) return false; due=false; return true; }}; }
  // The one call Pencil World's G.sphere makes: true = drawn by GL, false = take the canvas path this frame.
  function drawCached(slot,key,viewFn,ctx,W,H){
   if(slot.r===undefined) slot.r=slot.make();
   // isLost(): the loss can land before its webglcontextlost event does
-  if(slot.r&&(slot.r.lost||(slot.r.isLost&&slot.r.isLost()))){ slot.r=null; slot.key=null; }
+  if(slot.r&&(slot.r.lost||(slot.r.isLost&&slot.r.isLost()))){ slot.r=null; slot.key=null; (slot.rv=slot.rv||reviver()).lost(Date.now()); }
+  else if(slot.r===null&&slot.rv&&slot.rv.take(Date.now())&&!(slot.r=slot.make())){ slot.r=null; slot.rv.lost(Date.now()); }
   if(!slot.r) return false;
   if(slot.key!==key){ slot.key=key; slot.r.paint(viewFn()); }
   ctx.drawImage(slot.r.canvas,0,0,W,H);
@@ -474,6 +479,6 @@
 
  // Small seeded random: the noise table is the same on every device.
  function lcg(s){ s>>>=0; return ()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296; }
- const api={viewMatrix,coastWeights,packLines,wantsGL,pencilWeight,widthStep,drawCached,create};
+ const api={viewMatrix,coastWeights,packLines,wantsGL,reviver,pencilWeight,widthStep,drawCached,create};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DriftGLGlobe=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

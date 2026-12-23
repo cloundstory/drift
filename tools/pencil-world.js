@@ -145,7 +145,7 @@ function installPencilWorld(){
       // ?gl=1 (decision 179, phase 1): the same cached layer drawn by WebGL2; false = canvas path below.
       this.glNow=false;
       const clouds=glSlot.r&&typeof worldClouds==='function'?worldClouds(glSlot.r):null;
-      if(glSlot.r!==null&&DriftGLGlobe.drawCached(glSlot,key+(scene.dark?':d':':l')+(clouds?clouds.key:''),()=>({clouds,W:this.W,H:this.H,dpr,CX:this.CX,CY:this.CY,R:this.R,
+      if((glSlot.r!==null||glSlot.rv)&&DriftGLGlobe.drawCached(glSlot,key+(scene.dark?':d':':l')+(clouds?clouds.key:''),()=>({clouds,W:this.W,H:this.H,dpr,CX:this.CX,CY:this.CY,R:this.R,
         rotY:this.rotY,rotX:this.rotX,zoom:this.zoom,sun:sunVec(),skin:SKIN,soft:SOFT,layers:LAYERS,nightMul:NIGHTMUL,
         dark:scene.dark,sheen:scene.sheen}),ctx,this.W,this.H)){
         this.glNow=true;this.liftNight(ctx);
