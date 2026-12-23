@@ -34,7 +34,7 @@ const rig=()=>{const gl=fakeGL({getUniformLocation:(p,n)=>n}),cv=fakeCanvas(()=>
   assert.equal(drawn.length,5);nanCheck(gl.calls,'globe weather');
   const count=k=>gl.calls.filter(c=>c[0]===k).length;assert.equal(count('texImage2D'),1,'the map is sent once, not every frame');
   // every value the shader asks for is set
-  const src=gl.calls.filter(c=>c[0]==='shaderSource').map(c=>c[2]).join('\n'),asked=[...src.matchAll(/uniform \w+ ([^;]+);/g)].flatMap(m=>m[1].split(',')),set=new Set(gl.calls.filter(c=>/^uniform/.test(c[0])).map(c=>c[1]));
+  const src=gl.calls.filter(c=>c[0]==='shaderSource').map(c=>c[2]).join('\n'),asked=[...src.matchAll(/uniform \w+ ([^;]+);/g)].flatMap(m=>m[1].split(',').map(n=>n.replace(/\[\d+\]/,''))),set=new Set(gl.calls.filter(c=>/^uniform/.test(c[0])).map(c=>c[1]));
   for(const n of asked)assert(set.has(n),'not set: '+n);for(const n of set)assert(asked.includes(n),'not in the shader: '+n);
   assert(cv.width<=390*1.5&&cv.width>=390,'enough pixels for pencil, not three times over');
   { const only=()=>gl.calls.filter(c=>/^uniform/.test(c[0])&&c[1]==='uOnly').at(-1)[2];R.draw(ctx,frame({only:true}));assert.equal(only(),1);R.draw(ctx,frame());assert.equal(only(),0);drawn.length=5; }

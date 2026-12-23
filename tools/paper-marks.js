@@ -36,12 +36,13 @@
    else {const right=R()<.5,low=R()<.6,r=62+g*50,cx=right?W:0,cy=low?H:0,X=right?-1:1,Y=low?-1:1;fold(cx+X*r-X*-r*.6,cy-Y*r*.72,cx-X*r*.6,cy+Y*r*1.92,34,a*1.1);across(H*(.3+R()*.35),(R()-.5)*90,40,-a*.6);}
   }
   R=G(3);const toss=m.gust>.02?{k:.35+m.gust*.65,cs:[74,58,66,46][pick[2]],o:R()*200,x:W*(.2+R()*.6),y:H*(.2+R()*.6)}:null;
+  const dents=[];if(m.hail>.02){const n=Math.round(5+m.hail*30);for(let i=0;i<n;i++){const R=G(500+i),big=R()*R(),r=2.3+big*4.6,q={x:8+R()*(W-16),y:8+R()*(H-16),r,d:.20+.26*R()+.10*m.hail,sy:.85+R()*.3,o:R()*90,c:[]};if(m.hail>.45&&big>.42){const k=2+Math.floor(R()*2);let a=R()*6.28;for(let j=0;j<k;j++){a+=1.7+R()*1.2;q.c.push({a,l:3+R()*7});}}dents.push(q);}}
   R=G(4);if(m.ice>.02) crack={kind:pick[3],x:W*(.3+R()*.4),y:H*(.3+R()*.4),side:Math.floor(R()*4),o:R()*200,a:R()*6.28};
-  return {drops,folds,crack,toss,warp};
+  return {drops,folds,crack,toss,warp,dents};
  }
  function paint(ctx,W,H,m,seed){for(const _ of steps(ctx,W,H,m,seed));}
  function* steps(ctx,W,H,m,seed){
-  const amt=k=>clamp(+m[k]||0,0,1),M={wet:amt('wet'),storm:amt('storm'),gust:amt('gust'),ice:amt('ice')},age=amt('age');if(!(M.wet+M.storm+M.gust+M.ice+age>.02)||!(W>0&&H>0))return;
+  const amt=k=>clamp(+m[k]||0,0,1),M={wet:amt('wet'),storm:amt('storm'),gust:amt('gust'),ice:amt('ice'),hail:amt('hail')},age=amt('age');if(!(M.wet+M.storm+M.gust+M.ice+M.hail+age>.02)||!(W>0&&H>0))return;
   const res=Math.min(1.25,Math.sqrt(240000/(W*H))),w=Math.max(2,Math.round(W*res)),h=Math.max(2,Math.round(H*res)),u=300/w,HH=h*u,lay=layout(M,seed,HH),n=w*h,z=new Float32Array(n),tint=new Float32Array(n),line=new Float32Array(n),sh=new Float32Array(n),so=(seed%97)*1.7;
   // water
   if(lay.drops.length){const kw=.45+.55*M.wet,D=lay.drops,wp=lay.warp;
@@ -56,6 +57,13 @@
      tint[i]=t*kw*(.88+.24*vn(x*.8,y*.8));}
     z[i]+=cw;}
   }
+
+  // hail: small hard hits. A bowl pressed into the sheet with a low rim, none quite round
+  if(lay.dents.length){for(const o of lay.dents){const R=o.r*1.7,x0=Math.max(0,Math.floor((o.x-R)/u)),x1=Math.min(w-1,Math.ceil((o.x+R)/u)),y0=Math.max(0,Math.floor((o.y-R)/u)),y1=Math.min(h-1,Math.ceil((o.y+R)/u));
+    for(let j=y0;j<=y1;j++)for(let e=x0;e<=x1;e++){const dx=e*u-o.x,dy=j*u-o.y,q=Math.hypot(dx,dy*o.sy)/(o.r*(.82+.36*vn(dx/o.r+o.o,dy/o.r+o.o))),i=j*w+e;
+     if(q<1){const b=1-q*q;z[i]-=o.d*o.r*b*b;tint[i]+=.035*o.d*b;}z[i]+=o.d*o.r*.10*Math.exp(-(q-1.12)*(q-1.12)*22);}
+    for(const c of o.c)for(let t=0;t<=c.l;t+=u*.6){const g=c.a+Math.sin(t*.35+o.o)*.16,x=o.x+Math.cos(g)*(o.r*.8+t),y=o.y+Math.sin(g)*(o.r*.8+t),e=Math.round(x/u),j=Math.round(y/u);if(e<1||j<1||e>=w-1||j>=h-1)continue;const k=.75*(1-t/c.l);line[j*w+e]=Math.max(line[j*w+e],k);line[j*w+e+1]=Math.max(line[j*w+e+1],k*.4);}}
+   yield;}
   // folds and crumples
   for(const f of lay.folds){const tx=(f.x1-f.x0)/f.L,ty=(f.y1-f.y0)/f.L,reach=f.w*4,x0=Math.max(0,Math.floor((Math.min(f.x0,f.x1)-reach)/u)),x1=Math.min(w-1,Math.ceil((Math.max(f.x0,f.x1)+reach)/u)),y0=Math.max(0,Math.floor((Math.min(f.y0,f.y1)-reach)/u)),y1=Math.min(h-1,Math.ceil((Math.max(f.y0,f.y1)+reach)/u)),fd=Math.min(90,f.L*.3);
    yield;for(let j=y0;j<=y1;j++)for(let e=x0;e<=x1;e++){const x=e*u-f.x0,y=j*u-f.y0,t=x*tx+y*ty,end=Math.min(t,f.L-t);if(end<=0)continue;const bend=(vn(t*.011+f.x0,f.y0*.1)-.5)*7+(vn(t*.09+f.y0,f.x0)-.5)*.7,s=x*-ty+y*tx+bend,as=Math.abs(s);if(as>reach)continue;const i=j*w+e,q=smooth(0,fd,end);
@@ -88,7 +96,7 @@
  }
  /* The same marks as a picture to multiply over any drawing of the sheet; null when the journey left none. */
  function map(doc,w,h,m,seed){const j=mapJob(doc,w,h,m,seed);let r;while(!(r=j.next()).done);return r.value;}
- function* mapJob(doc,w,h,m,seed){if(!(['wet','storm','gust','ice','age'].some(k=>+m[k]>.02)))return null;const cv=doc.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);yield* steps(g,w,h,m,seed);return cv;}
+ function* mapJob(doc,w,h,m,seed){if(!(['wet','storm','gust','ice','hail','age'].some(k=>+m[k]>.02)))return null;const cv=doc.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);yield* steps(g,w,h,m,seed);return cv;}
  /* The edge of a handmade sheet: long uneven waver, a few worn spots, soft corners. Cuts the bitmap, so call it last. */
  function edge(ctx,W,H,seed,wear=0){
   const k=W/300,so=(seed%89)*2.3,P=[],a=1.35+wear*1.1,st=2.2*k,cr=(2.2+wear*3)*k;

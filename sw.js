@@ -1,6 +1,6 @@
 /* Drift offline shell. A new worker waits for open app tabs to close.
    The shell is tied to this build; weather survives shell updates. */
-const SHELL_REVISION = 'c1ec11aff36defd31724742af0516bc062d94185bc88b8c42fc398b77a073397';
+const SHELL_REVISION = '9e58a81a617de60ed58d9e331b146b8e28ea3b846d04e8f2b32e0ac83a6940cd';
 const BASE = new URL('./', self.location.href);
 const OWNER = 'letter-wind:' + BASE.pathname + ':';
 const CACHE = OWNER + 'shell-' + SHELL_REVISION;

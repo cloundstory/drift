@@ -122,7 +122,8 @@ function skin(dark){return dark?{
   for(let y=0;y<N*Q;y++)for(let x=0;x<N*Q;x++){const u=(x+.5)/Q,w=(y+.5)/Q,i=Math.floor(u),j=Math.floor(w),f=e(u-i),g=e(w-j),a=at(i,j)+(at(i+1,j)-at(i,j))*f,b=at(i,j+1)+(at(i+1,j+1)-at(i,j+1))*f;o[y*N*Q+x]=Math.round((a+(b-a)*g)*255);}
   return {size:N*Q,data:o};};
  /* snowfall 0..1 by WMO code */
- const snowOf=c=>c===71||c===77?.55:c===73||c===85?.8:c===75||c===86?1:0;
+ const hailOf=c=>c===99?1:c===96?.55:0;
+const snowOf=c=>c===71||c===77?.55:c===73||c===85?.8:c===75||c===86?1:0;
  const FLAKES=(()=>{const r=lcg(90210);return Array.from({length:1700},()=>({x:r(),y:r(),z:r(),s:.7+.6*r(),p:r()*6.28}));})();
  const dep=(g,file)=>root[g]||(typeof require==='function'?require(file):null);
 
@@ -673,7 +674,7 @@ void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`)
   const R={ok:true,lost:false,draw,dispose,light:()=>({wxk:WXK,glim:1-WXK*.6}),clouds:()=>CLOUDS.map(c=>({seed:c.seed,type:c.type,base:c.base,alt:c.alt,r:c.r,mm:c.mm,giant:!!c.giant,gv:c.gv||0,vis:!!c.vis,d:c.d||0,hid:!!c.hid})),chaseD:()=>GEO.D0||0};
   const onLost=e=>{if(e&&e.preventDefault)e.preventDefault();R.lost=true;};
   cv.addEventListener('webglcontextlost',onLost);
-  let LOD=0,DRY=0,FGK=0,CIR=0,CIA=0,LFT=0,UPK=0,INC=0;const DRP=[];let DECK=[];let SNK=0,SNC=0,SNP=0,STK=0,SX=0,SY=0,SZ=0,DRX=0;let W=0,H=0,DPR=1,dark=false,REDUCED=false,T=0,dtS=1/60,lastNow=null,WXK=0,rainK=0,INKB=0,frameN=0;
+  let LOD=0,DRY=0,FGK=0,CIR=0,CIA=0,LFT=0,UPK=0,INC=0;const DRP=[],HL={k:0,key:null,q:[],b:[],r:0,vr:0,y:0,vy:0,p:0,vp:0};let DECK=[];let SNK=0,SNC=0,SNP=0,STK=0,SX=0,SY=0,SZ=0,DRX=0;let W=0,H=0,DPR=1,dark=false,REDUCED=false,T=0,dtS=1/60,lastNow=null,WXK=0,rainK=0,INKB=0,frameN=0;
   const CH={ok:false,yaw:0,k:1,kT:1,hdgS:null,sb:null};
   let GEO={key:null},CLOUDS=[],cloudKey=null,cloudD=1,disposed=false,letKey=null,flight=null,posAt=()=>({lat:0,lng:0});
   const GB=new Map(),GBS={frame:0,made:0};
@@ -1093,6 +1094,30 @@ void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`)
        pushL(x,y,x+sx*len*.4,y+len,ba*Math.sin(Math.PI*Math.min(1,f2*1.15))*(1-.45*f2),.85);}}}}
    if(nl){gl.useProgram(LIN.p);gl.uniform2f(LIN.u.uRes,W,H);gl.uniform3fv(LIN.u.uCol,mixv(mixv(CINK,dark?[.7,.76,.95]:[.3,.36,.5],.35*(1-nightK)),dark?[1,.76,.52]:[.6,.4,.27],gold*glim*.55));
     gl.bindVertexArray(lin.vao);gl.bindBuffer(gl.ARRAY_BUFFER,lin.buf);gl.bufferData(gl.ARRAY_BUFFER,linData.subarray(0,nl*6),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,nl);}
+
+   HL.k+=((arrived?0:hailOf(sky.code)*(1-smooth(.62,.88,LFT)))-HL.k)*(1-Math.exp(-dt*2.2));
+   if(HL.key!==seed){HL.key=seed;HL.q.length=HL.b.length=0;HL.r=HL.vr=HL.y=HL.vy=HL.p=HL.vp=0;}
+   const hline=col=>{if(!nl)return;gl.useProgram(LIN.p);gl.uniform2f(LIN.u.uRes,W,H);gl.uniform3fv(LIN.u.uCol,col);gl.bindVertexArray(lin.vao);gl.bindBuffer(gl.ARRAY_BUFFER,lin.buf);gl.bufferData(gl.ARRAY_BUFFER,linData.subarray(0,nl*6),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,nl);nl=0;},
+    hInk=dark||nightK>.6?[.10,.13,.20]:[.27,.33,.45],hWh=mixv([1,1,1],[.80,.85,.93],Math.max(nightK*.75,dark?.45:0)),hTail=mixv([.93,.96,1],[.66,.73,.86],Math.max(nightK*.7,dark?.4:0)),
+    /* a lump, not a bead: two or three unequal grains frozen together, shaded low on one side */
+    stone=(x,y,r,a,g=0)=>{if(r<1.5){pushS(x,y,r+.5,0,hInk,.42*a);pushS(x,y,r,0,hWh,.96*a);return;}
+     const c=Math.cos(g),s=Math.sin(g),P=[[0,0,.86],[c*.52,s*.52,.62],[-s*.50-c*.25,c*.50-s*.25,.54]];for(const q of P)pushS(x+q[0]*r,y+q[1]*r,q[2]*r+.7,0,hInk,.55*a);for(const q of P)pushS(x+q[0]*r,y+q[1]*r,q[2]*r,0,hWh,.98*a);
+     if(r>2.2)pushS(x+r*.30,y+r*.42,r*.75,2,hInk,.42*a);},
+    tail=(x,y,lx,t,a,w)=>{pushL(x-lx*t*1.5,y-t*1.5,x-lx*t*.7,y-t*.7,a*.4,w*.45);pushL(x-lx*t*.75,y-t*.75,x,y,a,w*.75);};
+   if(HL.k>.02){nl=0;ns=0;const v=REDUCED?.25:1,n=Math.round((MOBILE?112:150)*(.18+.82*HL.k)*PERF.ql),LH=[[1.0,560,.55],[1.8,820,.85],[3.3,1220,1]],a=clamp(HL.k*2.2,0,1),lean=rsx*.42;
+    for(let i=0;i<n;i++){const r=RAIN[(i*7+3)%340],l=i%7===0?2:i%7<3?1:0,L=LH[l],hh=H+60,c=r.y*hh+(T*v*L[1])*(.88+.24*r.j),y=c%hh-30,x0=r.x+Math.floor(c/hh)*.61803,x=(x0-Math.floor(x0))*(W+120)-60+lean*(y-H/2),rr=L[0]*(.8+.5*r.j),t=L[1]*.013;
+     tail(x,y,lean,t,.40*L[2]*a,rr*1.3);stone(x,y,rr,L[2]*a,i*1.7+T*5*v);}
+    hline(hTail);flushS();}
+
+   if(pl.z>0&&(HL.k>.02||HL.q.length||HL.b.length)){const ps=PO.ps,v=REDUCED?.3:1,z=clamp(ps/120,.7,1.5);
+    if(HL.k>.12&&HL.q.length<8&&rnd()<dt*v*(1.4+7.2*HL.k*HL.k)){const o=rnd()-.5;HL.q.push({x:o*.62,y:(rnd()-.5)*.66,t:-.55,s:(2.2+2.3*rnd()*(.6+.4*HL.k))*z});}
+    for(let i=HL.q.length;i--;){const h=HL.q[i];h.t+=dt*v;if(h.t<0)continue;HL.q.splice(i,1);
+     const a=PO.roll*.7,x=pl.x+PO.dx+(h.x*Math.cos(a)-h.y*Math.sin(a))*ps,y=pl.y+PO.dy+(h.x*Math.sin(a)+h.y*Math.cos(a))*ps,f=h.s/(4*z),dir=(rnd()-.5)*1.2+h.x*2.2;
+     if(!REDUCED){HL.vr+=h.x*9.5*f;HL.vy+=105*f*z;HL.vp+=h.y*6*f;}
+     HL.b.push({x,y,vx:dir*170*z,vy:-(150+150*rnd())*z,r:h.s*.92,t:0,T:.85,k:0},{x,y,vx:0,vy:0,r:h.s,t:0,T:.16,k:1});
+     const m=2+Math.floor(rnd()*2.6);for(let j=0;j<m;j++){const b=-1.57+(rnd()-.5)*2.5,s=(110+190*rnd())*z;HL.b.push({x,y,vx:Math.cos(b)*s,vy:Math.sin(b)*s,r:(.55+.75*rnd())*z,t:0,T:.35+.3*rnd(),k:0});}}
+    HL.vr+=(-210*HL.r-13*HL.vr)*dt;HL.r=clamp(HL.r+HL.vr*dt,-.4,.4);HL.vy+=(-230*HL.y-15*HL.vy)*dt;HL.y=clamp(HL.y+HL.vy*dt,-14,16);HL.vp+=(-210*HL.p-13*HL.vp)*dt;HL.p=clamp(HL.p+HL.vp*dt,-.3,.3);
+    PO.roll+=HL.r;PO.dy+=HL.y;PO.pitch+=HL.p;}
    /* สายฟ้าลงดิน: เส้นดินสอหยักจากฐานเมฆถึงพื้น */
    let flC=null;if(FLI>.02&&cl.length){const it=cl.find(q=>q.c===FL.c);if(it){const c=it.c,off=scl(CH.right,FL.bx*c.r*c.ax*.8/ER);
     flC={p:c.giant?{...proj(it.v),z:1}:proj(it.v),rp:c.r/ER*CH.F/Math.max(it.d,1e-6)*Math.max(c.ax,c.ay)};
@@ -1131,6 +1156,15 @@ void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`)
     gl.uniform1f(q.uFlat,PO.flat);gl.uniform1f(q.uShOff,PO.shOff);gl.uniform2f(q.uShV,0,0);gl.uniform1f(q.uShA,PO.shA);{const cut=CH.sb===null?-2:(H-CH.sb)*DPR;gl.uniform2f(q.uCut,cut,CH.sb===null?-1:cut+30*DPR);}
     gl.bindVertexArray(paper.vao);gl.bindBuffer(gl.ARRAY_BUFFER,paper.clb);gl.bufferSubData(gl.ARRAY_BUFFER,0,cloth.mesh());
     gl.uniform1f(q.uShadow,1);gl.drawElements(gl.TRIANGLES,paper.n,gl.UNSIGNED_SHORT,0);gl.uniform1f(q.uShadow,0);gl.drawElements(gl.TRIANGLES,paper.n,gl.UNSIGNED_SHORT,0);}
+
+   if(pl.z>0&&(HL.q.length||HL.b.length)){nl=0;ns=0;const ps=PO.ps,v=REDUCED?.3:1,a=PO.roll*.7,lean=rsx*.42,sp=H*1.9,tk=[];
+    for(const h of HL.q){const x=pl.x+PO.dx+(h.x*Math.cos(a)-h.y*Math.sin(a))*ps+lean*sp*h.t,y=pl.y+PO.dy+(h.x*Math.sin(a)+h.y*Math.cos(a))*ps+sp*h.t,t=sp*.016;if(y<-30)continue;tail(x,y,lean,t,.5,h.s*1.3);stone(x,y,h.s,1,h.x*40);}
+    for(let i=HL.b.length;i--;){const b=HL.b[i];b.t+=dt*v;const f=b.t/b.T;if(f>=1){HL.b.splice(i,1);continue;}
+     if(b.k){tk.push([b,f]);continue;}
+     b.vy+=900*dt*v;b.x+=b.vx*dt*v;b.y+=b.vy*dt*v;stone(b.x,b.y,b.r,1-smooth(.6,1,f),b.t*14+b.vx);}
+    hline(hTail);
+    for(const [b,f] of tk)for(let j=0;j<5;j++){const g=-2.75+j*.6,r0=b.r*(1.5+2.2*f),r1=r0+b.r*1.5*(1-f);pushL(b.x+Math.cos(g)*r0,b.y+Math.sin(g)*r0*.8,b.x+Math.cos(g)*r1,b.y+Math.sin(g)*r1*.8,.75*(1-f),1.15);}
+    hline(hInk);flushS();}
    snowPass(true);
    gl.bindVertexArray(null);
    return true;
@@ -1190,6 +1224,6 @@ void main(){float a=vA*(1.-smoothstep(vH-.5,vH+.5,abs(vX)));o=vec4(uCol*a,a);}`)
   for(const q of open)if(q){const a=along(q[q.length-1]),d=((along(q[0])-a)%P+P)%P,f=d<=P/2,span=f?d:P-d;
    corners.map(([c,x,y])=>[((f?c-a:a-c)%P+P)%P,x,y]).filter(c=>c[0]>0&&c[0]<span).sort((m,n)=>m[0]-n[0]).forEach(c=>q.push([c[1],c[2]]));out.push(q);}
   return out;}
- const api={create,createPaper,snowOf,landRings,cloudPuffs,palAt,MAXP};
+ const api={create,createPaper,snowOf,hailOf,landRings,cloudPuffs,palAt,MAXP};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DriftGLChase=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

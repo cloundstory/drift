@@ -24,9 +24,9 @@
   const read=(F,x,y)=>{x=clamp(x/Q+.5,0,K-1.001);y=clamp(y/Q+.5,0,K-1.001);const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,p=j*K+i;return (F[p]*(1-f)+F[p+1]*f)*(1-g)+(F[p+K]*(1-f)+F[p+K+1]*f)*g;};
   const hs=(x,y)=>fr(Math.sin(x*127.1+y*311.7+mid.x*37)*43758.5453),vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return (hs(i,j)*(1-u)+hs(i+1,j)*u)*(1-v)+(hs(i,j+1)*(1-u)+hs(i+1,j+1)*u)*v;};
   /* sources: what the sky is made of before the wind draws it out */
-  const S=new Float32Array(M*M),Z=new Float32Array(M*M),C=new Float32Array(M*M),D=new Float32Array(M*M),R=new Float32Array(M*M),u=M/2/SPAN;
+  const hl=[];const S=new Float32Array(M*M),Z=new Float32Array(M*M),C=new Float32Array(M*M),D=new Float32Array(M*M),R=new Float32Array(M*M),u=M/2/SPAN;
   for(let k=0;k<lg.length;k++){const l=lg[k],c=l[8]||0,fair=c>=1&&c<=3,snow=(c>=71&&c<=77)||c===85||c===86,T=snow?S:c>=95?Z:fair?C:null;if(!T)continue;
-   const p=cell(unit(o.at((k+.5)/lg.length))),h=hs(k*3.1,7),r=u*(snow?.30:c>=95?.20:.13+.10*h),pw=fair?.30+.14*c:1,sx=fair?(hs(k,3)-.5)*u*.30:0,sy=fair?(hs(k,5)-.5)*u*.85:0;
+   const p=cell(unit(o.at((k+.5)/lg.length))),h=hs(k*3.1,7),r=u*(snow?.30:c>=95?.20:.13+.10*h),pw=fair?.30+.14*c:1,sx=fair?(hs(k,3)-.5)*u*.30:0,sy=fair?(hs(k,5)-.5)*u*.85:0;if((c===96||c===99))hl.push(((p[0]+.5)/M*2-1)*SPAN,((p[1]+.5)/M*2-1)*SPAN,.17,c===99?1:.55);
    const y0=Math.max(0,Math.floor(p[1]+sy-r*2.4)),y1=Math.min(M,Math.ceil(p[1]+sy+r*2.4)),x0=Math.max(0,Math.floor(p[0]+sx-r*2.4)),x1=Math.min(M,Math.ceil(p[0]+sx+r*2.4));
    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){const g=Math.exp(-((i-p[0]-sx)**2+(j-p[1]-sy)**2)/(r*r))*1.25*pw;if(g>T[j*M+i])T[j*M+i]=g;}yield;}
   for(let j=0;j<M;j++){for(let i=0;i<M;i++){const p=j*M+i,x=i/M,y=j/M,wx=(vn(x*7+3,y*7)-.5)*.11*M+(vn(x*17,y*17+5)-.5)*.06*M,wy=(vn(x*7,y*7+40)-.5)*.11*M+(vn(x*17+60,y*17)-.5)*.06*M,mm=Math.max(0,read(cr,i+wx,j+wy)-.02);   // bent, so the squares of the coarse data do not show
@@ -43,14 +43,14 @@
    const own=D[p],body=own*(.66+.30*bnd+.10*str),thin=Math.max(tail*.62,veil/LEN*1.1)*(.35+.75*str),e=Math.min(1,R[p]/.6),ed=Math.max(Math.abs((i+.5)/M*2-1),Math.abs((j+.5)/M*2-1)),fade=ed<.6?1:(1-smooth(.74,.97,ed+(vn(i*.09*GR,j*.09*GR)-.5)*.16))*(1-smooth(.90,.985,ed)),s=Math.min(1,S[p])*fade,z=Math.min(1,Z[p])*fade,a=b(Math.min(.97,Math.max(body,thin))*fade);   // the map of the data ends: thin out before it does
    px[p*4]=b(Math.pow(R[p],.42)*.62*(1-s*.7)*fade);px[p*4+1]=b(s*(.35+.65*Math.max(e,own)));px[p*4+2]=b(z*(.45+.55*e));px[p*4+3]=a;if(a>12)empty=false;}yield;}
   const cover=v=>{const [x,y]=cell(v),i=Math.round(x),j=Math.round(y);return i<0||j<0||i>=M||j>=M?0:smooth(.18,.62,px[(j*M+i)*4+3]/255);};
-  return {mid,e1,e2:n,half,px,empty,cover};
+  return {mid,e1,e2:n,half,px,empty,cover,hl:hl.length>32?Array.from({length:32},(_,i)=>hl[Math.round((i>>2)*(hl.length/4-1)/7)*4+i%4]):hl};
  }
  const field=(L,o)=>{const job=build(L,o);let s;do s=job.next();while(!s.done);return s.value;},NONE={px:new Uint8Array(M*M*4),empty:true,cover:()=>0};
  const VS=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
  const FS=`#version 300 es
 precision highp float;precision highp int;
-uniform vec2 uRes,uC,uAnchor,uWind,uKeep;uniform float uOnly,uR,uDpr,uT,uHalf,uDark,uFlash,uFlashK,uLod;uniform mat3 uInv;uniform vec3 uMid,uE1,uE2,uSun;uniform sampler2D uF;out vec4 o;
+uniform vec2 uRes,uC,uAnchor,uWind,uKeep;uniform float uOnly,uR,uDpr,uT,uHalf,uDark,uFlash,uFlashK,uLod;uniform mat3 uInv;uniform vec3 uMid,uE1,uE2,uSun;uniform sampler2D uF;uniform vec4 uHl[8];out vec4 o;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 /* pencil rows, p in px: gap between rows, length of a stroke, width, share of strokes drawn, slide along the row */
@@ -102,6 +102,11 @@ void main(){
   /* snow: flakes that sway as they sink */
   if(snow>.03)for(int i=0;i<2;i++){float fi=float(i),cs=i==0?13.:21.;vec2 p=A+vec2(sin(uT*.7+fi*2.+A.y*.03)*3.,-uT*(9.+5.*fi)),g=floor(p/cs),k=vec2(h1(g+fi*9.),h1(g+31.+fi*9.)),d=(fract(p/cs)-(.22+.56*k))*cs;float r=.9+h1(g+5.),l=length(d),on=step(1.-snow*.8,h1(g+77.));
     over(mix(vec3(.42,.50,.66),vec3(.20,.26,.40),lt),on*(1.-smoothstep(r+.5,r+1.2,l))*.55);over(vec3(1.,.998,.98),on*(1.-smoothstep(r-.3,r+.4,l)));}
+  float hail=0.;for(int i=0;i<8;i++)if(uHl[i].w>0.){float d=length(u-uHl[i].xy)/uHl[i].z;hail=max(hail,uHl[i].w*(1.-smoothstep(.55,1.25,d)));}
+  if(hail>.03)for(int i=0;i<2;i++){float fi=float(i),cs=i==0?12.:17.,sp=i==0?46.:62.;float col=floor(A.x/cs),ph=h1(vec2(col,fi+3.));vec2 p=vec2(A.x,A.y-uT*sp*(.85+.3*ph)-ph*90.),g=vec2(col,floor(p.y/(cs*1.7))),k=vec2(h1(g+fi*9.),h1(g+31.+fi*9.)),d=vec2((fract(p.x/cs)-(.25+.5*k.x))*cs,(fract(p.y/(cs*1.7))-(.3+.4*k.y))*cs*1.7);
+    float z=h1(g+5.),r=.75+1.25*z*z,l=length(d),on=step(1.-hail*.85,h1(g+77.));
+    over(mix(vec3(.36,.44,.60),vec3(.86,.91,1.),lt),on*(1.-smoothstep(.35,1.05,abs(d.x)))*step(d.y,0.)*smoothstep(-6.-5.*r,-r,d.y)*.62);
+    over(mix(vec3(.24,.30,.44),vec3(.12,.16,.28),lt),on*(1.-smoothstep(r+.3,r+1.1,l))*.62);over(vec3(1.,.998,.985),on*(1.-smoothstep(r-.3,r+.4,l)));}
   /* lightning lights one heap from inside, a different one each time */
   if(uFlash>0.){vec2 at=(vec2(h1(vec2(uFlashK,3.)),h1(vec2(uFlashK,8.)))-.5)*vec2(1.1,.35);float g=length(u-at)/.17;over(vec3(1.,.975,.90),storm*uFlash*exp(-g*g)*.85);}
   float al=c.a*rim;o=vec4(c.rgb*al,al);
@@ -113,7 +118,7 @@ void main(){
     if(!gl)gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false});if(!gl)return;
     const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h);}
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return;gl.useProgram(p);
-    for(const m of FS.matchAll(/uniform \w+ ([^;]+);/g))for(const n of m[1].split(','))U[n]=gl.getUniformLocation(p,n);
+    for(const m of FS.matchAll(/uniform \w+ ([^;]+);/g))for(const n of m[1].split(',')){const q=n.replace(/\[\d+\]/,'');U[q]=gl.getUniformLocation(p,q);}
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const a=gl.getAttribLocation(p,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
     gl.uniform1i(U.uF,0);ok=true;
@@ -128,7 +133,7 @@ void main(){
    if(sent!==F){sent=k<1?null:F;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,M,M,0,gl.RGBA,gl.UNSIGNED_BYTE,k<1?mixed:F.px);}
    const X=G.rotate({x:1,y:0,z:0}),Y=G.rotate({x:0,y:1,z:0}),Z=G.rotate({x:0,y:0,z:1}),n=G.project(G.rotate(F.mid)),T=f.reduced?0:f.T,v3=(k,v)=>gl.uniform3f(U[k],v.x,v.y,v.z);
    gl.uniformMatrix3fv(U.uInv,false,[X.x,Y.x,Z.x,X.y,Y.y,Z.y,X.z,Y.z,Z.z]);   // columns of the inverse = rows of the turn
-   gl.uniform2f(U.uRes,w,h);gl.uniform2f(U.uC,G.CX,G.CY);gl.uniform2f(U.uAnchor,n.x,n.y);gl.uniform2f(U.uWind,f.wind[0],f.wind[1]);const l=f.letter&&G.project(G.rotate(f.letter));gl.uniform2f(U.uKeep,l&&l.z>0?l.x:-999,l&&l.z>0?l.y:-999);v3('uMid',F.mid);v3('uE1',F.e1);v3('uE2',F.e2);v3('uSun',f.sun);
+   gl.uniform2f(U.uRes,w,h);gl.uniform2f(U.uC,G.CX,G.CY);gl.uniform2f(U.uAnchor,n.x,n.y);gl.uniform2f(U.uWind,f.wind[0],f.wind[1]);const l=f.letter&&G.project(G.rotate(f.letter));gl.uniform2f(U.uKeep,l&&l.z>0?l.x:-999,l&&l.z>0?l.y:-999);{const late=!O.hl||!O.hl.length||k>=.5,a=new Float32Array(32),h=late?F.hl:O.hl,g=late?(O.hl&&O.hl.length?2*k-1:k):1-2*k;if(h)for(let i=0;i<h.length;i++)a[i]=i%4===3?h[i]*clamp(g,0,1):h[i];gl.uniform4fv(U.uHl,a);}v3('uMid',F.mid);v3('uE1',F.e1);v3('uE2',F.e2);v3('uSun',f.sun);
    const u=T/2.6,i=Math.floor(u),at=(u-i-hash(i*3.7)*.8)/.12,flash=!f.reduced&&hash(i*7.1)<.55&&at>0&&at<1?Math.exp(-at*4):0;
    for(const [k,v] of [['uOnly',f.only?1:0],['uR',G.R],['uDpr',d],['uT',T%600],['uHalf',F.half],['uDark',f.dark?1:0],['uFlash',flash],['uFlashK',i%4096],['uLod',Math.log2(G.R/260)]])gl.uniform1f(U[k],v);
    gl.drawArrays(gl.TRIANGLES,0,3);ctx.drawImage(cv,0,0,f.W,f.H);
