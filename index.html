@@ -999,14 +999,14 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
         <button data-v="1">เปิด</button>
         <button data-v="0">ปิด</button>
       </div>
-      <span class="hint">เตือนได้เฉพาะตอนเปิด drift ค้างไว้ ถ้าจะปิดแอป ใช้ “เตือนด้วยปฏิทิน” ในหน้าจดหมายแทน</span>
+      <span class="hint">เฉพาะตอนเปิด drift ค้างไว้</span>
     </div>
     <div class="mrow seg"><b>กรองคำที่อาจทำร้าย</b>
       <div class="segs" id="segWF" role="group" aria-label="กรองคำที่อาจทำร้าย">
         <button data-v="1">เปิด</button>
         <button data-v="0">ปิด</button>
       </div>
-      <span class="hint">เบลอจดหมายขาเข้าที่มีคำเหยียด ข่มขู่ หรือคุกคามทางเพศ เปิดอ่านเองได้เสมอ ตรวจในเครื่องนี้เท่านั้น</span>
+      <span class="hint">เบลอจดหมายไว้ก่อน เปิดอ่านเองได้</span>
     </div>
     <button class="mrow" id="mRecv"><b>รับจดหมายจากรหัส</b><em>เมื่อเปิดลิงก์ไม่ได้</em></button>
 
@@ -1019,12 +1019,10 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
     <button class="mrow" id="mBug"><b>แจ้งปัญหา</b><em id="mBugNote"></em></button>
     <div class="rule"></div>
     <div class="note" style="margin-top:12px;line-height:1.7">
-      ลมและอากาศจาก <b style="font-weight:normal">Open-Meteo</b>
-      (<a href="https://open-meteo.com/" target="_blank" rel="noopener"
-          style="color:inherit">open-meteo.com</a>) · CC-BY 4.0<br>
-      ชายฝั่งและไฟเมืองจาก Natural Earth (public domain)<br>
-      ชื่อสถานที่จากตำแหน่ง © ผู้ร่วมสร้าง OpenStreetMap<span class="gl-only"><br>
-      เมฆรอบโลกดัดแปลงจากพยากรณ์ <b style="font-weight:normal">NOAA GFS</b></span>
+      ลมและอากาศ <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Open-Meteo</a> CC-BY 4.0<br>
+      ชายฝั่งและไฟเมือง Natural Earth<br>
+      ชื่อสถานที่ © OpenStreetMap contributors<span class="gl-only"><br>
+      เมฆรอบโลก ดัดแปลงจาก NOAA GFS</span>
     </div>
   </div>
 </section>
@@ -1169,9 +1167,8 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
   <button class="close" data-back>กลับ</button>
   <div class="wrap">
     <h2>ชื่อและต้นทาง</h2>
-    <p class="sub">เก็บในเครื่องนี้เท่านั้น</p>
-    <label class="f"><span>ชื่อคุณ</span><input id="vName" placeholder="ชื่อที่จะปรากฏบนจดหมาย"></label>
-    <label class="f"><span>ที่อยู่ของคุณ (ต้นทาง)</span><input id="vPlace" placeholder="พิมพ์ชื่อเมือง" autocomplete="off"></label>
+    <label class="f"><span>ชื่อคุณ</span><input id="vName" placeholder="ชื่อบนจดหมาย"></label>
+    <label class="f"><span>ต้นทาง</span><input id="vPlace" placeholder="พิมพ์ชื่อเมือง" autocomplete="off"></label>
     <div class="hits" id="vHits"></div>
     <div class="note" id="vOrigin"></div>
     <button class="btn ghost" id="btnHere" style="margin-top:6px;font-size:var(--t-sub)">ใช้ตำแหน่งปัจจุบัน</button>
@@ -1182,9 +1179,8 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
   <button class="close" data-back>กลับ</button>
   <div class="wrap">
     <h2>รับจดหมายจากรหัส</h2>
-    <p class="sub">ใช้ตอนแชทตัดลิงก์ขาด หรือเปิดลิงก์ตรง ๆ ไม่ได้</p>
     <label class="f"><span>ลิงก์หรือรหัส</span>
-      <textarea id="vCode" placeholder="วางลิงก์ทั้งอัน หรือเฉพาะรหัสหลัง # ก็ได้" style="min-height:84px;font-family:ui-monospace,Menlo,monospace;font-size:var(--t-sub);line-height:1.5"></textarea></label>
+      <textarea id="vCode" placeholder="วางที่นี่" style="min-height:84px;font-family:ui-monospace,Menlo,monospace;font-size:var(--t-sub);line-height:1.5"></textarea></label>
     <button class="btn wide" id="btnCode">รับจดหมาย</button>
   </div>
 </section>
@@ -1196,23 +1192,14 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
   <button class="close" data-back>กลับ</button>
   <div class="wrap">
     <h2>อะไรออกจากเครื่องนี้บ้าง</h2>
-    <p class="sub">drift ไม่มีเซิร์ฟเวอร์ของตัวเอง และไม่มีตัวติดตามการใช้งาน</p>
+    <p class="sub">drift ไม่มีเซิร์ฟเวอร์ และไม่ติดตามการใช้งาน</p>
     <div class="note" style="line-height:1.7">
-      · <b style="font-weight:normal">ต้นทางและปลายทางโดยประมาณ พร้อมจุดตามเส้นทาง</b> ถูกส่งไปยัง Open-Meteo
-        เพื่อขอลมและอากาศ — ตำแหน่งที่คุณตั้งใหม่ปัดให้หยาบราว 11 กม. ก่อนเก็บ<br>
-      · <b style="font-weight:normal">ชื่อสถานที่ที่คุณพิมพ์ค้นหา</b> ถูกส่งไปยัง Open-Meteo เพื่อหาพิกัด<br>
-      · <b style="font-weight:normal">พิกัดหยาบของคุณ</b> ถูกส่งไปยัง OpenStreetMap เมื่อกด
-        “ใช้ตำแหน่งปัจจุบัน” เพื่อแปลงกลับเป็นชื่ออำเภอ — ถามครั้งเดียวต่อพื้นที่แล้วจำไว้ในเครื่อง
-        · เลือกค้นชื่อเมืองแทนการใช้ตำแหน่งปัจจุบันได้<br>
-      · <b style="font-weight:normal">ชื่อที่แสดงกับต้นทางหยาบของคุณ</b> ออกไปกับ
-        <b style="font-weight:normal">ลิงก์ที่อยู่</b> ที่คุณแจกเอง — ใครถือลิงก์นั้นก็เห็น
-        ไม่ได้ผ่านเซิร์ฟเวอร์ของเรา เพราะยังไม่มีเซิร์ฟเวอร์<br>
-      · <b style="font-weight:normal">รายชื่อและจดหมาย</b> เก็บในเบราว์เซอร์ และรวมอยู่ในไฟล์สำรองที่คุณส่งออกเอง<br>
-      · <b style="font-weight:normal">เนื้อจดหมายอยู่ในลิงก์ที่คุณส่ง</b> ผู้ถือลิงก์หรือไฟล์อ่านเนื้อหาได้
-        แม้หน้าแอปจะยังรอให้เดินทางถึง รุ่นนี้ยังไม่เข้ารหัสแบบ E2EE
-        และข้อมูลในเบราว์เซอร์กับไฟล์สำรองเป็นข้อความที่อ่านได้<br>
-      · <b style="font-weight:normal">ที่อยู่ IP ของคุณ</b> GitHub ที่เก็บแอปกับแผนที่ลม, Open-Meteo และ OpenStreetMap
-        เห็นได้เหมือนเว็บอื่นทุกเว็บที่คุณเปิด
+      <p style="margin:0 0 16px"><b style="font-weight:normal;color:var(--gold-ink)">Open-Meteo</b><br>ต้นทาง ปลายทาง และจุดตามเส้นทางโดยประมาณ เพื่อดูลมและอากาศ<br>ชื่อสถานที่ที่คุณค้นหา</p>
+      <p style="margin:0 0 16px"><b style="font-weight:normal;color:var(--gold-ink)">OpenStreetMap</b><br>ตำแหน่งโดยประมาณ (ราว 11 กม.) เฉพาะเมื่อกด “ใช้ตำแหน่งปัจจุบัน”</p>
+      <p style="margin:0 0 16px"><b style="font-weight:normal;color:var(--gold-ink)">ลิงก์จดหมาย</b><br>ใครมีลิงก์ก็อ่านได้ แม้จดหมายยังไม่ถึง เพราะยังไม่เข้ารหัส</p>
+      <p style="margin:0 0 16px"><b style="font-weight:normal;color:var(--gold-ink)">ลิงก์ที่อยู่</b><br>ใครมีลิงก์ก็เห็นชื่อและต้นทางโดยประมาณของคุณ</p>
+      <p style="margin:0 0 16px"><b style="font-weight:normal;color:var(--gold-ink)">ไฟล์สำรอง</b><br>มีจดหมายและรายชื่อทั้งหมด ใครเปิดไฟล์ก็อ่านได้</p>
+      <p style="margin:0 0 16px"><b style="font-weight:normal;color:var(--gold-ink)">ที่อยู่ IP</b><br>GitHub (ที่เก็บแอป), Open-Meteo และ OpenStreetMap เห็นได้ เหมือนทุกเว็บที่คุณเปิด</p>
     </div>
   </div>
 </section>
@@ -1221,14 +1208,14 @@ body.arriving #driftHint{bottom:calc(env(safe-area-inset-bottom) + 68px)}
   <button class="close" data-back>กลับ</button>
   <div class="wrap">
     <h2>ข้อมูลในเครื่อง</h2>
-    <p class="sub">เก็บในเบราว์เซอร์นี้ที่เดียว ล้างข้อมูลเบราว์เซอร์แล้วหาย</p>
+    <p class="sub">อยู่ในเบราว์เซอร์นี้ที่เดียว ล้างเบราว์เซอร์แล้วหาย</p>
     <div class="note" id="vStat"></div>
     <div class="row" style="margin-top:16px">
       <button class="btn" id="btnExport">สำรองข้อมูล</button>
       <button class="btn" id="btnImport">นำเข้าไฟล์สำรอง</button>
     </div>
     <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
-    <div class="note" style="margin-top:8px">ไฟล์สำรองมีจดหมาย รายชื่อ และการตั้งค่า ใครเปิดไฟล์ก็อ่านได้ เก็บไว้ในที่ของคุณเอง</div>
+    <div class="note" style="margin-top:8px">ใครเปิดไฟล์สำรองก็อ่านจดหมายได้</div>
     <div class="rule" style="margin-top:34px"></div>
     <!-- ⚠️ สีเตือนต้องมีคู่มืด — แดงเข้มบนพื้นเข้มได้ 2.33:1 ซึ่งอ่านไม่ออก (ข้อ 159) -->
     <button class="btn wide ghost danger" id="btnWipe">ล้างข้อมูลทั้งหมด</button>
@@ -10981,7 +10968,7 @@ function openBug(){
 }
 function syncBugNote(){
   const n=errList().length;
-  $('#mBugNote').textContent = n ? n+' รายการ' : 'ถ้ามีอะไรสะดุด';
+  $('#mBugNote').textContent = n ? n+' รายการ' : '';
 }
 $('#mBug').onclick=openBug;
 $('#btnGpSwap').onclick=()=>takePort(true);
@@ -11050,9 +11037,9 @@ function showMe(){
   const me=store.me();
   $('#vName').value = me?me.name||'':'';
   $('#vPlace').value = me?me.place||'':'';
-  $('#vOrigin').textContent = me&&me.lat!=null ? 'ต้นทาง: '+me.place : 'ยังไม่ได้ตั้งต้นทาง — จำเป็นก่อนส่งจดหมาย';
+  $('#vOrigin').textContent = me&&me.lat!=null ? 'ต้นทาง: '+me.place : 'ต้องตั้งต้นทางก่อนส่งจดหมาย';
   const list=store.letters();
-  $('#vStat').textContent='เก็บอยู่ '+list.length+' ฉบับ · ส่งออก '+list.filter(l=>l.dir==='out').length+' · รับเข้า '+list.filter(l=>l.dir==='in').length;
+  $('#vStat').textContent=list.length+' ฉบับ · ส่ง '+list.filter(l=>l.dir==='out').length+' · รับ '+list.filter(l=>l.dir==='in').length;
 }
 function saveMe(){
   const me=store.me()||{};
@@ -11836,12 +11823,12 @@ function notifyOn(){ return !!window.Notification && Notification.permission==='
 function paintNotify(){ document.querySelectorAll('#segNotify button').forEach(b=>{ const on=b.dataset.v===(notifyOn()?'1':'0'); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }
 async function setNotify(want){
   if(!want){ LS.set(K_NOTIFY,'0'); paintNotify(); return; }
-  if(!window.Notification) toast(isIOS()&&!standalone()?'ต้องเพิ่ม drift ลงหน้าจอโฮมก่อน แล้วเปิดจากไอคอนนั้น':'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
+  if(!window.Notification) toast(isIOS()&&!standalone()?'เพิ่ม drift ลงหน้าจอโฮมก่อน แล้วเปิดจากไอคอน':'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
   else{
     let p=Notification.permission;
     try{ if(p==='default') p=await Notification.requestPermission(); }catch(e){}
-    if(p==='granted'){ LS.set(K_NOTIFY,'1'); toast('จะเตือนตอนจดหมายถึง ถ้าเปิด drift ค้างไว้'); }
-    else toast('เบราว์เซอร์ยังไม่อนุญาต เปิดสิทธิ์แจ้งเตือนของเว็บนี้ก่อน');
+    if(p==='granted'){ LS.set(K_NOTIFY,'1'); toast('จะเตือนถ้าเปิด drift ค้างไว้'); }
+    else toast('ต้องอนุญาตแจ้งเตือนในเบราว์เซอร์ก่อน');
   }
   paintNotify();
 }
