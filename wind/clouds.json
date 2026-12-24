@@ -1,1 +1,1 @@
-{"v":1,"source":"NOAA GFS","run":"2026-12-24T06:00","valid":"2026-12-24T15:00","nx":360,"ny":181,"file":"clouds-66a551e5b570367f.bin","sha256":"66a551e5b570367f416f9ddbac87e1ea93de8af217ec788a901c8e53afda9140","bytes":19808}
+{"v":1,"source":"NOAA GFS","run":"2026-12-24T18:00","valid":"2026-12-25T00:00","nx":360,"ny":181,"file":"clouds-db9d4605284597f0.bin","sha256":"db9d4605284597f036a92c6ba4e69c4a73247d6402af578652f187b10e736b22","bytes":19582}
