@@ -4291,7 +4291,9 @@ function readPreparedDraft(){
 function saveReleasedRecord(rec,tp){
   const rows=store.letters();
   if(rows.some(l=>l.id===rec.id)) throw new Error('duplicate release');
-  rows.push(Object.assign({dir:'out'},rec,tp?{tp}:{}));
+  const row=Object.assign({dir:'out'},rec,tp?{tp}:{});
+  if(!hydrateLetter(row)) return false; // never report as saved what the next read would drop
+  rows.push(row);
   const before=LS.get(K.LETTERS);
   // One critical storage write is the durable boundary. Draft cleanup can fail
   // or be interrupted; readPreparedDraft hides ids already present in letters.
@@ -4452,15 +4454,23 @@ function sanitizeRec(r){
   if(!r||typeof r!=='object'||Array.isArray(r)) return null;
   if(typeof r.id!=='string'||!r.id||r.id.length>40) return null;
   if(!Array.isArray(r.lg)||!r.lg.length||r.lg.length>64) return null;
+  let {lg:timed, th}=r;
+  /* One exception to the rule below: a letter between two identical points used to be written with no
+     travel time at all, so neither end could ever open it. Exactly that shape gets the hard floor. */
+  if(r.f&&r.t&&r.f.la===r.t.la&&r.f.lo===r.t.lo&&timed.every(l=>Array.isArray(l)&&l[0]===0)
+     &&Math.abs(timed.reduce((s,l)=>s+l[1],0)-th)<=.15){
+    timed=timed.map(l=>[Math.round(CFG.FLOOR_MIN/timed.length*100)/100, ...l.slice(1)]);
+    th=Math.round(timed.reduce((s,l)=>s+l[0]+l[1],0)*100)/100;
+  }
   /* Reject broken timing; do not repair it by changing a delivered letter's
      arrival time. Legacy totals allow the historic per-leg rounding error. */
-  if(!r.lg.every(l=>Array.isArray(l)&&typeof l[0]==='number'&&isFinite(l[0])&&l[0]>0&&l[0]<=240
+  if(!timed.every(l=>Array.isArray(l)&&typeof l[0]==='number'&&isFinite(l[0])&&l[0]>0&&l[0]<=240
        &&typeof l[1]==='number'&&isFinite(l[1])&&l[1]>=0&&l[1]<=48)) return null;
-  const total=r.lg.reduce((s,l)=>s+l[0]+l[1],0);
-  if(typeof r.th!=='number'||!isFinite(r.th)||r.th<=0||r.th>24*60||Math.abs(total-r.th)>.15) return null;
+  const total=timed.reduce((s,l)=>s+l[0]+l[1],0);
+  if(typeof th!=='number'||!isFinite(th)||th<=0||th>24*60||Math.abs(total-th)>.15) return null;
   const pt=q=>({ n:_str(q&&q.n,60), p:_str(q&&q.p,80),
                  la:_num(q&&q.la,-90,90,0), lo:_num(q&&q.lo,-180,180,0) });
-  const lg=r.lg.map(l=>{
+  const lg=timed.map(l=>{
     const a=Array.isArray(l)?l:[];
     const spd=Math.round(_num(a[2],0,400,12));
     /* ช่องที่ 8 = ลมกระโชก (ข้อ 62) · ลิงก์เก่าไม่มีช่องนี้ → ถอยไปใช้ลมต่อเนื่อง
@@ -4478,7 +4488,7 @@ function sanitizeRec(r){
   const wfOk = typeof r.wf==='string' && r.wf.length<=8000 && /^[A-Za-z0-9+/]*$/.test(r.wf);
   const out={ id:r.id, f:pt(r.f), t:pt(r.t),
     s:_num(r.s, 0, Date.now()+864e5, Date.now()),
-    th:_num(r.th, 0, 24*60, 1), ct: Math.round(_num(r.ct,0,2,0)), lg,
+    th:_num(th, 0, 24*60, 1), ct: Math.round(_num(r.ct,0,2,0)), lg,
     lo:Math.round(_num(r.lo,-1,lg.length,-1)),
     bd:_str(r.bd, CFG.MAX_BODY) };
   if(wfOk) out.wf=r.wf;
@@ -4986,9 +4996,13 @@ function simulate(cpts, cwx, dist, ct, seedId){
      ปัดทีละช่วง 12 ช่วง คลาดได้ถึง 0.12 ชม. = 7 นาที ซึ่งเป็นบั๊กที่มีมาแต่เดิม
      แต่เพิ่งเห็นชัดตอนตัวคูณใหญ่ขึ้นที่ระยะใกล้ */
   /* คิดตัวคูณทั้งหมดด้วยค่าเต็มก่อน แล้วค่อยปัดครั้งเดียวตอนท้าย */
-  let k = (straightH>0 && baseH>straightH) ? baseH/straightH : 1;
+  /* Both ends can round to the same 0.1 degree point (ข้อ 76). There is then nothing to fly, every leg
+     takes no time, and sanitizeRec drops the letter. Such a trip takes the hard floor instead. */
+  const samePlace = dist<1;
+  if(samePlace) legs.forEach(l=>{ l[0]=CFG.FLOOR_MIN/CFG.SEGS; });
+  let k = (!samePlace && straightH>0 && baseH>straightH) ? baseH/straightH : 1;
   /* พื้นแข็ง: ลมส่งท้ายแรงผิดปกติต้องไม่ทำให้จดหมายถึงเร็วจนไม่รู้สึกว่าเดินทาง */
-  if(t*k>0 && t*k<CFG.FLOOR_MIN) k *= CFG.FLOOR_MIN/(t*k);
+  if(!samePlace && t*k>0 && t*k<CFG.FLOOR_MIN) k *= CFG.FLOOR_MIN/(t*k);
   /* การเคลือบเพิ่มเวลา — คูณเป็นสัดส่วน ไม่ใช่บวกทีหลัง ผลของลมจึงยังอยู่ครบ
      แต่ยืดเฉพาะ "เวลาเดินทาง" ห้ามยืดเวลาจอดรอ — จดหมายที่เคลือบไม่ได้ทำให้พายุสงบช้าลง
      (บั๊กเดิม: คูณ k ทับทั้งสองช่อง จดหมายเคลือบเลยรอพายุนานกว่า 12% โดยไม่มีเหตุผล) */
@@ -11777,9 +11791,9 @@ async function ingest(payload){
   if(!rec) throw new Error('bad payload');
   const exist=store.letters().find(l=>l.id===rec.id);
   if(exist){ selected=exist.id; openRead(exist); return exist; }
-  const mine=store.me();
-  const dir = (mine&&mine.name&&rec.f.n===mine.name) ? 'out' : 'in';
-  const L=Object.assign({dir},rec);
+  /* A letter this device does not hold is incoming, whatever name is on it: two people can share a
+     nickname, and guessing "mine" from the name opened it before it arrived. */
+  const L=Object.assign({dir:'in'},rec);
   const st=letterState(L,Date.now());
   if(st.arrived||st.gone) L.nf=1;          /* ถึงก่อนเปิดแล้ว ไม่ต้องเด้งเตือนซ้ำ */
   store.put(L); const saved=store.saved;
@@ -11906,6 +11920,7 @@ function exportJSON(auto){
 /* จดหมายฉบับเดียวเป็นไฟล์ — ทางสำรองเมื่อลิงก์ใช้ไม่ได้ (แชทตัด / คนละ host) */
 function exportOne(rec){
   const L=sanitizeRec(rec); if(!L) return toast('จดหมายไม่ถูกต้อง ส่งออกไม่ได้');
+  L.dir='in'; // this file takes the link's place: whoever imports it is receiving it
   download(new Blob([JSON.stringify({app:'letter-wind',v:1,letters:[L]},null,2)],{type:'application/json'}),
            'จดหมายถึง-'+(rec.t.n||'')+'.json');
   toast('บันทึกไฟล์จดหมายแล้ว');

@@ -187,9 +187,9 @@ async function run() {
     const l=await ingest(await packPayload(r));
     return {classifiedAs:l.dir,arrived:letterState(l,Date.now()).arrived};
   })()`, sandbox);
-  assert.equal(sameName.classifiedAs, 'out');
+  assert.equal(sameName.classifiedAs, 'in');
   assert.equal(sameName.arrived, false);
-  report.checks.push({name:'sender_name_is_used_as_identity', observed: sameName});
+  report.checks.push({name:'sender_name_is_not_used_as_identity', observed: sameName});
 
   memory.set('lw.v1.ports', JSON.stringify([{i:'SYNTHETICPORT', n:'Synthetic contact'}]));
   vm.runInContext('exportJSON(true)', sandbox);
